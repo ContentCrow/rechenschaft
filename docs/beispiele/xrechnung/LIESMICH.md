@@ -25,7 +25,14 @@ $env:ERECHNUNG_BEISPIELE_AUSGABE="docs/beispiele/xrechnung"; npx vitest --run xr
 
 ## Prüfen
 
-Mit dem Mustang-Validator (Java 17+), z. B. Version 2.26.0 von Maven Central
+Automatisch bei jedem Push (Workflow „Prüfen“) und lokal mit `node desktop/werkzeug/erechnung.mjs`
+(nach `npm run build`; Java 17+, Docker für veraPDF): Das Skript legt eine Fallmatrix an
+(Kleinunternehmer, Regelbesteuerung 19/7 %, B2B, B2C, B2G mit Leitweg-ID, Storno zu beiden), holt XML
+und PDF über die Endpunkte des gebauten Servers und prüft sie mit dem KoSIT-Validator
+(XRechnung-Konfiguration), Mustang und veraPDF. Versionen und Prüfsummen der Werkzeuge stehen in
+`desktop/werkzeug/pruefer.json`, der Bericht in `desktop/werkzeug/ausgabe/erechnung/bericht.md`.
+
+Einzelne Dateien von Hand mit dem Mustang-Validator (Java 17+), z. B. Version 2.26.0 von Maven Central
 (`org.mustangproject:Mustang-CLI`):
 
 ```bash

@@ -4,8 +4,8 @@
 //
 // Voraussetzung: node testbasis.mjs (Klartext-Bestand, wird beim ersten Start verschlüsselt).
 // Programm: paket/win-unpacked/Rechenschaft.exe, sonst Electron mit desktop/app (npm start).
-// Mit MUSTANG_JAR=… (oder Mustang-CLI-*.jar in .local/pruefer/) werden PDF und XML zusätzlich
-// geprüft: veraPDF (PDF/A-3), EN 16931 und XRechnung.
+// Mit MUSTANG_JAR=… (oder Mustang aus pruefer.json in .local/pruefer/, z. B. nach einem Lauf von
+// erechnung.mjs) werden PDF und XML zusätzlich geprüft: veraPDF (PDF/A-3), EN 16931 und XRechnung.
 import { execFileSync, spawn } from 'node:child_process';
 import {
 	cpSync,
@@ -19,6 +19,7 @@ import {
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { programm as holeProgramm } from './programm.mjs';
+import { LISTE as PRUEFER_LISTE, ORDNER as PRUEFER } from './pruefer.mjs';
 
 const WURZEL = resolve(import.meta.dirname, '../..');
 const AUSGABE = join(import.meta.dirname, 'ausgabe');
@@ -365,14 +366,10 @@ let id, nummer, pdf1;
 }
 
 // ------------------------------------------------------------------ Validatoren (optional)
-const pruefer = join(WURZEL, '.local/pruefer');
-const mustang =
+const jar =
 	process.env.MUSTANG_JAR ??
-	(existsSync(pruefer)
-		? readdirSync(pruefer).find((d) => /^Mustang-CLI-.*\.jar$/.test(d))
-		: undefined);
-if (mustang) {
-	const jar = existsSync(mustang) ? mustang : join(pruefer, mustang);
+	join(PRUEFER, `mustang-${PRUEFER_LISTE.mustang.version}`, 'mustang.jar');
+if (existsSync(jar)) {
 	for (const datei of ['rechnung.pdf', 'rechnung.xml']) {
 		let bericht;
 		try {

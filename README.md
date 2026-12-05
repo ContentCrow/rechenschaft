@@ -22,7 +22,7 @@ verschlüsselt bei dir und lassen sich jederzeit vollständig exportieren.
   Korrekturen über Stornorechnung
 - Zahlungen und Teilzahlungen, Status Offen / Überfällig / Bezahlt
 - **E-Rechnung ausstellen**: XRechnung 3.0 (CII), zusätzlich eingebettet in ein PDF/A-3
-  (ZUGFeRD-Profil XRECHNUNG) – geprüft mit Mustang und veraPDF
+  (ZUGFeRD-Profil XRECHNUNG) – bei jedem Push geprüft mit KoSIT-Validator, Mustang und veraPDF
 - Kleinunternehmerregelung und späterer Wechsel zur Regelbesteuerung mit Steuerstatus je Zeitraum
 
 **Ausgaben und EÜR**

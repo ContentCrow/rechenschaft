@@ -16,6 +16,10 @@ Tailwind 4. Oberfläche und Code-Kommentare auf Deutsch.
   `uebernahme.mjs`, `rueckmeldung.mjs`, `sicherung.mjs`), Voraussetzung `node testbasis.mjs`.
   Gepackt prüfen: vorher `npm run paket` – `abnahme.mjs` nimmt `paket/win-unpacked`, sobald es
   existiert (sonst prüft es einen alten Stand).
+- E-Rechnungs-Prüfung: `node desktop/werkzeug/erechnung.mjs` (nach `npm run build`) prüft neu erzeugte
+  XML/PDF aller Fallarten mit KoSIT, Mustang und veraPDF (läuft auch in der CI). Werkzeugversionen
+  und Prüfsummen nur in `desktop/werkzeug/pruefer.json` ändern; neue Fallarten in
+  `erechnungMatrix.spec.ts`.
 - Datensicherung (ADR 0003, 0012, `docs/SICHERUNG.md`): restic über `resticAufruf.ts`, nie direkt
   starten; Version und Prüfsummen nur in `desktop/restic.json` ändern (vorher Signatur prüfen).
   Neue Tabellen mit Zugangsdaten in `NICHT_EXPORTIERT`. Hochgeladene Importdateien über

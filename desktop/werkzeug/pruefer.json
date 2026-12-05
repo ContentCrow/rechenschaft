@@ -1,0 +1,26 @@
+{
+	"hinweis": "Prüfwerkzeuge für erechnung.mjs. Versionen und Prüfsummen nur hier ändern; Prüfsummen von der Release-Seite des Projekts übernehmen und mit dem Download vergleichen.",
+	"kosit": {
+		"name": "KoSIT-Validator",
+		"version": "1.6.3",
+		"url": "https://github.com/itplr-kosit/validator/releases/download/v1.6.3/validator-1.6.3-standalone.jar",
+		"sha256": "799e64befca97d4080e03608c80b85dd5a5ecc5f4ae4f35d1116ec2855b9a7c9"
+	},
+	"xrechnung": {
+		"name": "XRechnung-Konfiguration",
+		"version": "3.0.2 (2026-08-31)",
+		"url": "https://github.com/itplr-kosit/validator-configuration-xrechnung/releases/download/v2026-08-31/xrechnung-3.0.2-validator-configuration-2026-08-31.zip",
+		"sha256": "2530cd107c414511c5d0462ec10f886910395abfca820db82e83d70bf01221a8"
+	},
+	"mustang": {
+		"name": "Mustang-CLI",
+		"version": "2.26.0",
+		"url": "https://github.com/ZUGFeRD/mustangproject/releases/download/core-2.26.0/Mustang-CLI-2.26.0.jar",
+		"sha256": "42d7868cb68264874a7b8cab4c3587b03b23ccc7cd72373da917f66758bb9736"
+	},
+	"verapdf": {
+		"name": "veraPDF",
+		"version": "1.30.4",
+		"image": "verapdf/cli:v1.30.4@sha256:33c75662a7e35b4984b1debb67b6be92aaa7831137d3b78f555f67662f8e2733"
+	}
+}
