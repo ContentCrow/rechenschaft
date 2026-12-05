@@ -57,6 +57,9 @@ export default defineConfig(({ mode }) => {
 			.filter(Boolean)
 	];
 	return {
+		// Versteckte Sourcemaps (ohne Verweis im Code): desktop/lizenzhinweise.mjs liest daraus, welche
+		// Pakete eingebündelt sind, und entfernt die Client-Karten vor dem Paketbau wieder.
+		build: { sourcemap: 'hidden' },
 		server: { allowedHosts: erlaubteHosts },
 		preview: { allowedHosts: erlaubteHosts },
 		plugins: [

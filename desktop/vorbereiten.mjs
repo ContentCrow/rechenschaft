@@ -18,5 +18,7 @@ rmSync(ziel, { recursive: true, force: true });
 cpSync(resolve(wurzel, 'build'), resolve(ziel, 'build'), { recursive: true });
 cpSync(resolve(wurzel, 'drizzle'), resolve(ziel, 'drizzle'), { recursive: true });
 console.log('App nach desktop/app kopiert.');
+// Lizenzhinweise der Fremdpakete (resources/THIRD-PARTY-NOTICES.txt im Paket)
+await import('./lizenzhinweise.mjs');
 // Sicherungsprogramm für dieses System (Paketbau für andere Ziele: node restic-laden.mjs <os> <arch>)
 await ladeRestic();

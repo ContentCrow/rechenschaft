@@ -44,6 +44,7 @@
 			"beenden-preload.cjs",
 			"package.json",
 			"app/**",
+			"!app/THIRD-PARTY-NOTICES.txt",
 			"!node_modules/@napi-rs/**",
 			"!node_modules/better-sqlite3/{deps,src,docs,benchmark}/**",
 			"!node_modules/better-sqlite3/build/Release/obj/**",
@@ -70,6 +71,10 @@
 			{
 				"from": "lizenzen",
 				"to": "lizenzen"
+			},
+			{
+				"from": "app/THIRD-PARTY-NOTICES.txt",
+				"to": "THIRD-PARTY-NOTICES.txt"
 			}
 		],
 		"asar": true,
