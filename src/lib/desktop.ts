@@ -9,6 +9,8 @@ export type AktualisierungsStatus = {
 	aktiv: boolean;
 	version: string;
 	kanal: 'stabil' | 'beta';
+	/** Sucht von selbst nach Updates (sonst nur über „Jetzt suchen“) */
+	automatisch: boolean;
 	zustand: {
 		art:
 			| 'aus'
@@ -41,6 +43,8 @@ export interface DesktopBruecke {
 	aktualisierung?: {
 		status(): Promise<AktualisierungsStatus | null>;
 		setzeKanal(kanal: 'stabil' | 'beta'): Promise<boolean>;
+		/** Automatische Suche ein- oder ausschalten (fragt bei GitHub an) */
+		setzeAutomatisch(an: boolean): Promise<boolean>;
 		suchen(): Promise<void>;
 		neustart(): Promise<void>;
 	};

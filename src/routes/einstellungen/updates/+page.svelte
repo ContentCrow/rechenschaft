@@ -22,6 +22,10 @@
 		await bruecke()?.setzeKanal(k);
 		await lade();
 	}
+	async function automatisch(an: boolean) {
+		await bruecke()?.setzeAutomatisch(an);
+		await lade();
+	}
 	async function suchen() {
 		await bruecke()?.suchen();
 		await lade();
@@ -44,12 +48,26 @@
 			</p>
 		{:else}
 			<p class="mt-2 text-sm text-stone-600">
-				Installiert: <strong>Rechenschaft {status.version}</strong>. Rechenschaft sucht kurz nach
-				dem Start und dann alle sechs Stunden nach Updates und meldet neue Versionen. Installiert
-				wird noch von Hand über die Download-Seite – automatisch erst, wenn die Pakete signiert
-				sind. Deine Daten bleiben dabei unverändert; vor einer Änderung am Datenbestand legt die App
-				eine Kopie an.
+				Installiert: <strong>Rechenschaft {status.version}</strong>. Neue Versionen werden gemeldet,
+				installiert wird noch von Hand über die Download-Seite – automatisch erst, wenn die Pakete
+				signiert sind. Deine Daten bleiben dabei unverändert; vor einer Änderung am Datenbestand
+				legt die App eine Kopie an.
 			</p>
+
+			<label class="mt-4 flex items-start gap-2 text-sm">
+				<input
+					type="checkbox"
+					class="mt-0.5 rounded border-stone-300"
+					checked={status.automatisch}
+					onchange={(e) => automatisch(e.currentTarget.checked)}
+				/>
+				<span
+					><strong>Automatisch nach Updates suchen</strong> – kurz nach dem Start und dann alle sechs
+					Stunden fragt Rechenschaft bei GitHub (github.com) nach der neuesten Version. Übertragen wird
+					dabei nichts aus deiner Buchhaltung; GitHub sieht wie bei jedem Aufruf deine IP-Adresse. Ohne
+					Häkchen sucht Rechenschaft nur, wenn du auf „Jetzt suchen“ klickst.</span
+				>
+			</label>
 
 			<fieldset class="mt-4 space-y-2 text-sm">
 				<legend class="feld-label">Kanal</legend>

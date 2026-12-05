@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('rechenschaftDesktop', {
 	aktualisierung: {
 		status: () => ipcRenderer.invoke('aktualisierung:status'),
 		setzeKanal: (kanal) => ipcRenderer.invoke('aktualisierung:kanal', String(kanal)),
+		setzeAutomatisch: (an) => ipcRenderer.invoke('aktualisierung:automatisch', an === true),
 		suchen: () => ipcRenderer.invoke('aktualisierung:suchen'),
 		neustart: () => ipcRenderer.invoke('aktualisierung:neustart')
 	},

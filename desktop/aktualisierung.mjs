@@ -1,5 +1,8 @@
 // Updates der Desktop-App über GitHub-Releases (electron-updater), Kanäle „stabil“ und „beta“.
 // Prüft kurz nach dem Start und dann alle 6 Stunden. Nur im installierten Programm aktiv.
+// Die automatische Suche lässt sich abschalten (`updatesPruefen: false` in desktop.json; Einrichtung
+// und Einstellungen → Updates): Sie fragt bei GitHub an, und das soll niemand ungefragt hinnehmen
+// müssen. „Jetzt suchen“ geht auch dann, weil es bewusst ausgelöst wird.
 //
 // Bis die Pakete signiert sind und die App die Herkunft unabhängig vom Release-Hosting prüft (S6),
 // MELDET sie neue Versionen nur – mit Link zur Download-Seite. Sie lädt und installiert nichts
@@ -34,6 +37,7 @@ export function starteAktualisierung({
 	/** @type {{ art: string, version?: string, fortschritt?: number, fehler?: string, geprueftAm?: string }} */
 	let zustand = { art: aktiv ? 'bereit' : 'aus' };
 	const kanal = () => (lese().updateKanal === 'beta' ? 'beta' : 'stabil');
+	const automatisch = () => lese().updatesPruefen !== false;
 
 	const stelleKanalEin = () => {
 		const beta = kanal() === 'beta';
@@ -92,13 +96,22 @@ export function starteAktualisierung({
 			zustand = { art: 'fehler', fehler: kurz(e) };
 			protokolliere({ quelle: 'aktualisierung', meldung: kurz(e) });
 		});
-		setTimeout(suche, ERSTE_PRUEFUNG_MS).unref?.();
-		setInterval(suche, ABSTAND_MS).unref?.();
+		const vonSelbst = () => automatisch() && suche();
+		setTimeout(vonSelbst, ERSTE_PRUEFUNG_MS).unref?.();
+		setInterval(vonSelbst, ABSTAND_MS).unref?.();
 	}
 
 	ipcMain.handle('aktualisierung:status', (ereignis) =>
-		vonEigenerSeite(ereignis) ? { aktiv, version: app.getVersion(), kanal: kanal(), zustand } : null
+		vonEigenerSeite(ereignis)
+			? { aktiv, version: app.getVersion(), kanal: kanal(), automatisch: automatisch(), zustand }
+			: null
 	);
+	ipcMain.handle('aktualisierung:automatisch', async (ereignis, an) => {
+		if (!vonEigenerSeite(ereignis) || typeof an !== 'boolean') return false;
+		schreibe({ updatesPruefen: an });
+		if (aktiv && an) await suche();
+		return true;
+	});
 	ipcMain.handle('aktualisierung:kanal', async (ereignis, neu) => {
 		if (!vonEigenerSeite(ereignis) || !['stabil', 'beta'].includes(neu)) return false;
 		schreibe({ updateKanal: neu });
@@ -106,7 +119,7 @@ export function starteAktualisierung({
 			stelleKanalEin();
 			// Ein im alten Kanal gefundener Stand gilt nicht mehr (Beta → Stabil)
 			if (!['laedt', 'heruntergeladen'].includes(zustand.art)) zustand = { art: 'bereit' };
-			await suche();
+			if (automatisch()) await suche();
 		}
 		return true;
 	});

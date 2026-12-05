@@ -24,3 +24,5 @@ Herkunftsnachweis lassen sich nachprüfen:
 sha256sum --check --ignore-missing SHA256SUMS
 gh attestation verify <Datei> --repo ContentCrow/rechenschaft
 ```
+
+[Code signing policy](https://rechenschaft.org/code-signing/) · [Datenschutz](https://rechenschaft.org/datenschutz/)

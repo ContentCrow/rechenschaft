@@ -1,11 +1,18 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { enhance } from '$app/forms';
+	import { onMount } from 'svelte';
+	import { desktop } from '#lib/desktop.js';
 	import type { PageProps } from './$types';
 
 	let { form }: PageProps = $props();
 	const w = $derived(form?.werte ?? {});
 	const feld = 'mt-1 w-full rounded-md border-stone-300';
+
+	// Update-Suche fragt bei GitHub an – vor dem ersten Mal fragen (nur in der Desktop-App)
+	let mitUpdates = $state(false);
+	let updatesSuchen = $state(true);
+	onMount(() => (mitUpdates = Boolean(desktop()?.aktualisierung)));
 </script>
 
 <svelte:head><title>Einrichtung · Rechenschaft</title></svelte:head>
@@ -13,7 +20,12 @@
 <main class="flex min-h-screen items-center justify-center bg-seite p-4">
 	<form
 		method="POST"
-		use:enhance
+		use:enhance={() =>
+			async ({ result, update }) => {
+				if (mitUpdates && (result.type === 'redirect' || result.type === 'success'))
+					await desktop()?.aktualisierung?.setzeAutomatisch(updatesSuchen);
+				await update();
+			}}
 		class="w-full max-w-2xl space-y-5 rounded-xl bg-white p-6 shadow-sm sm:p-8"
 	>
 		<div>
@@ -83,6 +95,20 @@
 				/></label
 			>
 		</fieldset>
+		{#if mitUpdates}
+			<label class="flex items-start gap-2 border-t border-stone-200 pt-4 text-sm text-stone-700">
+				<input
+					type="checkbox"
+					bind:checked={updatesSuchen}
+					class="mt-0.5 rounded border-stone-300"
+				/>
+				<span
+					><strong>Automatisch nach Updates suchen.</strong> Rechenschaft fragt dazu regelmäßig bei GitHub
+					(github.com) nach der neuesten Version; aus deiner Buchhaltung wird nichts übertragen. Änderbar
+					unter Einstellungen → Updates.</span
+				>
+			</label>
+		{/if}
 		<button class="w-full rounded-md bg-teal-700 px-4 py-2 font-medium text-white hover:bg-teal-800"
 			>Einrichten</button
 		>

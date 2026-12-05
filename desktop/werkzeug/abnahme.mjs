@@ -244,6 +244,20 @@ let id, nummer, pdf1;
 			JSON.parse(readFileSync(join(daten, 'desktop.json'), 'utf8')).updateKanal === 'beta',
 			'Update-Kanal in desktop.json gespeichert'
 		);
+		// Automatische Suche abschaltbar (SignPath-Bedingung: Datenübertragung abschaltbar)
+		const auto = await fenster.evaluate(async () => {
+			const a = window.rechenschaftDesktop.aktualisierung;
+			const vorher = (await a.status()).automatisch;
+			const ok = await a.setzeAutomatisch(false);
+			return { vorher, ok, nachher: (await a.status()).automatisch };
+		});
+		pruefe(
+			auto.vorher === true &&
+				auto.ok === true &&
+				auto.nachher === false &&
+				JSON.parse(readFileSync(join(daten, 'desktop.json'), 'utf8')).updatesPruefen === false,
+			'Automatische Update-Suche abschaltbar und in desktop.json gespeichert'
+		);
 
 		// Benachrichtigungen kommen als Systemmeldung (nicht per Web-Push)
 		const test = JSON.parse(

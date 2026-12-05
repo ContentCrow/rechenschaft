@@ -249,6 +249,7 @@ globalThis.__rechenschaftSystem = () => {
 	const angaben = {
 		Betrieb: app.isPackaged ? 'installiert' : 'Entwicklungsstart',
 		'Update-Kanal': desktop.updateKanal === 'beta' ? 'Beta' : 'Stabil',
+		'Update-Suche': desktop.updatesPruefen === false ? 'nur von Hand' : 'automatisch',
 		Betriebssystem: `${process.platform} ${process.getSystemVersion?.() || release()}`,
 		Architektur: process.arch,
 		Sprache: app.getLocale(),
