@@ -1,0 +1,116 @@
+{
+	"name": "rechenschaft-desktop",
+	"productName": "Rechenschaft",
+	"version": "0.1.0-alpha.1",
+	"description": "Rechenschaft – Rechnungen, E-Rechnung und EÜR, lokal auf deinem Rechner",
+	"author": "Rechenschaft",
+	"homepage": "https://rechenschaft.org",
+	"license": "MPL-2.0",
+	"private": true,
+	"type": "module",
+	"main": "main.mjs",
+	"scripts": {
+		"vorbereiten": "node vorbereiten.mjs",
+		"start": "npm run vorbereiten && electron .",
+		"paket": "npm run vorbereiten && electron-builder --publish never",
+		"postinstall": "install-electron && electron-builder install-app-deps"
+	},
+	"dependencies": {
+		"better-sqlite3": "npm:better-sqlite3-multiple-ciphers@13.0.3",
+		"electron-updater": "6.8.12",
+		"fast-xml-parser": "^4.5.7",
+		"pdf-lib": "^1.17.1",
+		"pdfjs-dist": "^4.10.38",
+		"read-excel-file": "^9.3.14"
+	},
+	"devDependencies": {
+		"electron": "45.4.1",
+		"electron-builder": "26.18.0"
+	},
+	"build": {
+		"appId": "org.rechenschaft.app",
+		"productName": "Rechenschaft",
+		"directories": {
+			"output": "paket"
+		},
+		"files": [
+			"main.mjs",
+			"preload.cjs",
+			"schluessel.mjs",
+			"aktualisierung.mjs",
+			"sperre.html",
+			"sperre-preload.cjs",
+			"beenden.html",
+			"beenden-preload.cjs",
+			"package.json",
+			"app/**",
+			"!node_modules/@napi-rs/**",
+			"!node_modules/better-sqlite3/{deps,src,docs,benchmark}/**",
+			"!node_modules/better-sqlite3/build/Release/obj/**",
+			"!node_modules/better-sqlite3/build/Release/test_extension.node",
+			"!node_modules/**/*.{md,map,ts,cc,h,c}",
+			"!node_modules/pdfjs-dist/{build,web,image_decoders}/**",
+			"!node_modules/pdfjs-dist/legacy/{web,image_decoders}/**",
+			"!node_modules/pdfjs-dist/{cmaps,standard_fonts,types}/**",
+			"!node_modules/pdfjs-dist/legacy/build/{*.min.mjs,pdf.sandbox.*}",
+			"!node_modules/pdf-lib/{dist,es,src,ts3.4}/**",
+			"!node_modules/better-sqlite3/build/**",
+			"!node_modules/better-sqlite3/prebuilds/**",
+			"node_modules/better-sqlite3/prebuilds/${platform}-${arch}.node"
+		],
+		"extraResources": [
+			{
+				"from": "restic/${platform}-${arch}",
+				"to": "restic",
+				"filter": [
+					"restic",
+					"restic.exe"
+				]
+			},
+			{
+				"from": "lizenzen",
+				"to": "lizenzen"
+			}
+		],
+		"asar": true,
+		"asarUnpack": [
+			"**/*.node"
+		],
+		"win": {
+			"target": "nsis"
+		},
+		"nsis": {
+			"oneClick": false,
+			"perMachine": false,
+			"allowToChangeInstallationDirectory": true
+		},
+		"electronLanguages": [
+			"de",
+			"en-US"
+		],
+		"mac": {
+			"target": "dmg",
+			"category": "public.app-category.business",
+			"identity": null
+		},
+		"linux": {
+			"target": [
+				"AppImage",
+				"deb"
+			],
+			"category": "Office",
+			"maintainer": "Rechenschaft <info@rechenschaft.org>"
+		},
+		"compression": "maximum",
+		"icon": "../static/icons/icon-512.png",
+		"publish": [
+			{
+				"provider": "github",
+				"owner": "ContentCrow",
+				"repo": "rechenschaft",
+				"releaseType": "release"
+			}
+		],
+		"generateUpdatesFilesForAllChannels": true
+	}
+}

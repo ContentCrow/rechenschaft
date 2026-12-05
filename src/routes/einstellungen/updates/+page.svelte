@@ -1,0 +1,119 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import Hinweis from '#lib/components/Hinweis.svelte';
+	import { desktop, type AktualisierungsStatus } from '#lib/desktop.js';
+
+	let status: AktualisierungsStatus | null = $state(null);
+	let geladen = $state(false);
+	const bruecke = () => desktop()?.aktualisierung;
+
+	async function lade() {
+		status = (await bruecke()?.status()) ?? null;
+		geladen = true;
+	}
+	onMount(() => {
+		lade();
+		// Fortschritt beim Suchen und Herunterladen nachführen
+		const takt = setInterval(lade, 2000);
+		return () => clearInterval(takt);
+	});
+
+	async function kanal(k: 'stabil' | 'beta') {
+		await bruecke()?.setzeKanal(k);
+		await lade();
+	}
+	async function suchen() {
+		await bruecke()?.suchen();
+		await lade();
+	}
+	const karte = 'rounded-lg bg-white p-4 shadow-sm md:p-6';
+	const datum = (iso?: string) =>
+		iso ? new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '';
+</script>
+
+<svelte:head><title>Updates · Einstellungen · Rechenschaft</title></svelte:head>
+
+<div class="mx-auto max-w-3xl space-y-6">
+	<section class={karte}>
+		<h2 class="ueberschrift-abschnitt">Updates</h2>
+		{#if !geladen}
+			<p class="mt-2 text-sm text-stone-600">Einen Moment …</p>
+		{:else if !status}
+			<p class="mt-2 text-sm text-stone-600">
+				Updates gibt es nur in der installierten Desktop-App.
+			</p>
+		{:else}
+			<p class="mt-2 text-sm text-stone-600">
+				Installiert: <strong>Rechenschaft {status.version}</strong>. Rechenschaft sucht kurz nach
+				dem Start und dann alle sechs Stunden nach Updates und meldet neue Versionen. Installiert
+				wird noch von Hand über die Download-Seite – automatisch erst, wenn die Pakete signiert
+				sind. Deine Daten bleiben dabei unverändert; vor einer Änderung am Datenbestand legt die App
+				eine Kopie an.
+			</p>
+
+			<fieldset class="mt-4 space-y-2 text-sm">
+				<legend class="feld-label">Kanal</legend>
+				<label class="flex items-start gap-2">
+					<input
+						type="radio"
+						name="kanal"
+						checked={status.kanal === 'stabil'}
+						onchange={() => kanal('stabil')}
+					/>
+					<span><strong>Stabil</strong> – geprüfte Versionen (empfohlen)</span>
+				</label>
+				<label class="flex items-start gap-2">
+					<input
+						type="radio"
+						name="kanal"
+						checked={status.kanal === 'beta'}
+						onchange={() => kanal('beta')}
+					/>
+					<span
+						><strong>Beta</strong> – neue Funktionen früher, dafür eher mit Fehlern. Zurück auf „Stabil“
+						geht es mit der nächsten stabilen Version.</span
+					>
+				</label>
+			</fieldset>
+
+			<div class="mt-4 text-sm" role="status">
+				{#if !status.aktiv}
+					<p class="text-stone-600">Im Entwicklungsstart sind Updates ausgeschaltet.</p>
+				{:else if status.zustand.art === 'sucht'}
+					<p>Suche nach Updates …</p>
+				{:else if status.zustand.art === 'verfuegbar'}
+					<p>
+						<strong>Rechenschaft {status.zustand.version}</strong> ist erschienen. Lade den Installer
+						von der Download-Seite und starte ihn; deine Daten bleiben dabei erhalten.
+					</p>
+					{#if status.zustand.url}
+						<a
+							href={status.zustand.url}
+							class="mt-3 knopf-primaer"
+							target="_blank"
+							rel="external noopener">Zur Download-Seite</a
+						>
+					{/if}
+				{:else if status.zustand.art === 'laedt'}
+					<p>
+						Lade Rechenschaft {status.zustand.version} … {status.zustand.fortschritt ?? 0} %
+					</p>
+				{:else if status.zustand.art === 'heruntergeladen'}
+					<p>Rechenschaft {status.zustand.version} ist bereit und wird beim Beenden installiert.</p>
+					<button type="button" class="mt-3 knopf-primaer" onclick={() => bruecke()?.neustart()}
+						>Jetzt neu starten</button
+					>
+				{:else if status.zustand.art === 'aktuell'}
+					<p class="text-stone-600">
+						Auf dem neuesten Stand (geprüft {datum(status.zustand.geprueftAm)}).
+					</p>
+				{:else if status.zustand.art === 'fehler'}
+					<Hinweis art="fehler" text={`Suche fehlgeschlagen: ${status.zustand.fehler}`} />
+				{/if}
+				{#if status.aktiv && !['sucht', 'laedt', 'heruntergeladen'].includes(status.zustand.art)}
+					<button type="button" class="mt-3 knopf-sekundaer" onclick={suchen}>Jetzt suchen</button>
+				{/if}
+			</div>
+		{/if}
+	</section>
+</div>

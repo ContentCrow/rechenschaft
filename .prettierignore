@@ -1,0 +1,21 @@
+# Package Managers
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+bun.lock
+bun.lockb
+
+# Miscellaneous
+/static/
+/drizzle/
+
+# Ausgaben der Desktop-Hülle (stehen in desktop/.gitignore, die Prettier nicht liest)
+/desktop/app/
+/desktop/paket/
+/desktop/restic/
+/desktop/werkzeug/ausgabe/
+
+# Dokumente: kompakte Tabellen von Hand; docs/ARCHIVFORMAT.md erzeugt ein Test wortgleich
+*.md
+
+# Website: eigenes Projekt mit eigener Formatierung

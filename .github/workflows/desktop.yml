@@ -1,0 +1,62 @@
+# Unsignierte Desktop-Builds (Electron) für Windows, macOS und Linux – zum Testen, nicht zur
+# Verteilung. Signatur, gepinnte Actions und Herkunftsnachweis folgen mit der Freigabe-Pipeline (S6).
+name: Desktop
+on:
+  push:
+    branches: [main]
+    paths:
+      [
+        'desktop/**',
+        'src/**',
+        'static/**',
+        'drizzle/**',
+        'package*.json',
+        '.github/workflows/desktop.yml'
+      ]
+  pull_request:
+    paths:
+      [
+        'desktop/**',
+        'src/**',
+        'static/**',
+        'drizzle/**',
+        'package*.json',
+        '.github/workflows/desktop.yml'
+      ]
+  workflow_dispatch:
+jobs:
+  bauen:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      # macOS: keine Signatur suchen (Apple-Konto erst bei Bedarf, ADR I-0002)
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - run: npm install -g npm@11
+      - run: npm ci
+      - run: npm run build
+      - run: npm ci
+        working-directory: desktop
+      - run: npm run paket
+        working-directory: desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rechenschaft-desktop-${{ runner.os }}
+          path: |
+            desktop/paket/*.exe
+            desktop/paket/*.dmg
+            desktop/paket/*.AppImage
+            desktop/paket/*.deb
+          if-no-files-found: error
+          retention-days: 14

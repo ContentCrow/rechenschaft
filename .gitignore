@@ -1,0 +1,49 @@
+node_modules
+
+# Output
+.output
+.vercel
+.netlify
+.wrangler
+/.svelte-kit
+/build
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Env
+.env
+.env.*
+!.env.example
+!.env.test
+
+# Vite
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+# Playwright
+test-results
+# SQLite
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+
+# Echte Geschäftsdaten gehören NIE ins Repository
+/data
+/import
+*.xlsx
+*.xls
+*.csv
+!tests/fixtures/**/*.csv
+
+# Lokale, private Dateien (z. B. echte Exporte, Notizen)
+.local/
+
+# Lokale Daten, Geheimnisse, Sicherungen
+/daten
+/geheim
+/backup-konfig
+/sicherung-lokal
+/wiederhergestellt
+

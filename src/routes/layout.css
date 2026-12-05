@@ -1,0 +1,33 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/forms';
+@import './theme.css';
+
+/*
+ * Einheitliche Primärfarbe für Bedienelemente. Das Formular-Plugin setzt Blau als Standard;
+ * „:root …“ erhöht die Spezifität, damit diese Regeln die Plugin-Regeln überschreiben.
+ */
+@layer base {
+	:root {
+		accent-color: var(--color-teal-700);
+	}
+	:root [type='checkbox'],
+	:root [type='radio'] {
+		color: var(--color-teal-700);
+	}
+	:root input:focus,
+	:root select:focus,
+	:root textarea:focus {
+		--tw-ring-color: var(--color-teal-600);
+		border-color: var(--color-teal-600);
+	}
+	:root option:checked {
+		background-color: var(--color-teal-100);
+	}
+}
+
+/* Lange Pfade/Dateinamen in Hinweistexten dürfen umbrechen (schmale Bildschirme). */
+@layer base {
+	code {
+		overflow-wrap: anywhere;
+	}
+}

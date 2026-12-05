@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="de">
+	<head>
+		<meta charset="utf-8" />
+		<meta
+			http-equiv="Content-Security-Policy"
+			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+		/>
+		<title>Rechenschaft</title>
+		<style>
+			/* Farben wie in der App (stone/teal), Hell und Dunkel nach Systemeinstellung */
+			:root {
+				color-scheme: light dark;
+				--seite: #fafaf9;
+				--text: #1c1917;
+				--leise: #57534e;
+				--rand: #d6d3d1;
+				--akzent: #0f766e;
+			}
+			@media (prefers-color-scheme: dark) {
+				:root {
+					--seite: #1c1917;
+					--text: #f5f5f4;
+					--leise: #a8a29e;
+					--rand: #44403c;
+					--akzent: #14b8a6;
+				}
+			}
+			body {
+				margin: 0;
+				padding: 28px;
+				font:
+					14px/1.5 system-ui,
+					sans-serif;
+				background: var(--seite);
+				color: var(--text);
+			}
+			h1 {
+				font-size: 17px;
+				margin: 0 0 8px;
+			}
+			p {
+				margin: 0 0 18px;
+				color: var(--leise);
+			}
+			.balken {
+				height: 6px;
+				border-radius: 3px;
+				background: var(--rand);
+				overflow: hidden;
+				margin-bottom: 22px;
+			}
+			.balken div {
+				height: 100%;
+				width: 35%;
+				background: var(--akzent);
+				border-radius: 3px;
+				animation: lauf 1.4s ease-in-out infinite;
+			}
+			@keyframes lauf {
+				from {
+					transform: translateX(-100%);
+				}
+				to {
+					transform: translateX(300%);
+				}
+			}
+			button {
+				font: inherit;
+				padding: 7px 16px;
+				border-radius: 999px;
+				border: 1px solid var(--rand);
+				background: transparent;
+				color: var(--text);
+				cursor: pointer;
+			}
+		</style>
+	</head>
+	<body>
+		<h1>Datensicherung vor dem Beenden</h1>
+		<p>
+			Rechenschaft sichert deine Daten in die eingerichteten Ziele und beendet sich danach von
+			selbst.
+		</p>
+		<div class="balken"><div></div></div>
+		<button id="ohne" type="button">Ohne Sicherung beenden</button>
+		<script>
+			document.getElementById('ohne').addEventListener('click', () => window.beenden.ohne());
+		</script>
+	</body>
+</html>

@@ -1,0 +1,26 @@
+{
+	"name": "Rechenschaft",
+	"short_name": "Rechenschaft",
+	"description": "Rechnungen, Ausgaben, EÜR, Zeiten und To-dos",
+	"lang": "de",
+	"start_url": "/",
+	"scope": "/",
+	"display": "standalone",
+	"background_color": "#f5f5f4",
+	"theme_color": "#1c1917",
+	"icons": [
+		{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+		{ "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+		{
+			"src": "/icons/icon-maskable-512.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "maskable"
+		}
+	],
+	"shortcuts": [
+		{ "name": "Zeit erfassen", "url": "/zeiten" },
+		{ "name": "Ausgabe erfassen", "url": "/ausgaben/neu" },
+		{ "name": "To-dos", "url": "/todos" }
+	]
+}

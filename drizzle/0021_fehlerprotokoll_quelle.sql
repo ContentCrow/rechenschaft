@@ -1,0 +1,1 @@
+ALTER TABLE `fehlerprotokoll` ADD `quelle` text DEFAULT 'server' NOT NULL;

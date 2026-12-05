@@ -1,0 +1,20 @@
+# Bei jedem Push: Typprüfung, Tests, Lizenzen der ausgelieferten Pakete, Build
+name: Prüfen
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install -g npm@11 && npm ci
+      - run: npm run check
+      - run: npx vitest run
+      - run: npm run lizenzen
+      - run: npm run build

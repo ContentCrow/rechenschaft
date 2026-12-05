@@ -1,0 +1,1 @@
+ALTER TABLE `rechnungen` ADD `stornogrund` text DEFAULT '' NOT NULL;

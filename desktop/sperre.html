@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="de">
+	<head>
+		<meta charset="utf-8" />
+		<meta
+			http-equiv="Content-Security-Policy"
+			content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+		/>
+		<title>Rechenschaft</title>
+		<style>
+			/* Farben wie in der App (stone/teal/red), Hell und Dunkel nach Systemeinstellung */
+			:root {
+				color-scheme: light dark;
+				--seite: #fafaf9;
+				--karte: #ffffff;
+				--text: #1c1917;
+				--leise: #57534e;
+				--rand: #d6d3d1;
+				--akzent: #0f766e;
+				--akzent-text: #ffffff;
+				--fehler: #b91c1c;
+				--hinweis: #fffbeb;
+				--hinweis-rand: #fcd34d;
+			}
+			@media (prefers-color-scheme: dark) {
+				:root {
+					--seite: #1c1917;
+					--karte: #292524;
+					--text: #f5f5f4;
+					--leise: #a8a29e;
+					--rand: #44403c;
+					--akzent: #14b8a6;
+					--akzent-text: #042f2e;
+					--fehler: #f87171;
+					--hinweis: #3b2f12;
+					--hinweis-rand: #a16207;
+				}
+			}
+			* {
+				box-sizing: border-box;
+			}
+			body {
+				margin: 0;
+				min-height: 100vh;
+				display: grid;
+				place-items: center;
+				background: var(--seite);
+				color: var(--text);
+				font:
+					15px/1.5 system-ui,
+					'Segoe UI',
+					sans-serif;
+				padding: 24px;
+			}
+			main {
+				width: 100%;
+				max-width: 380px;
+				background: var(--karte);
+				border: 1px solid var(--rand);
+				border-radius: 12px;
+				padding: 28px;
+			}
+			h1 {
+				font-size: 20px;
+				margin: 0 0 4px;
+			}
+			p {
+				margin: 0 0 16px;
+				color: var(--leise);
+			}
+			label {
+				display: block;
+				font-size: 13px;
+				font-weight: 600;
+				margin: 12px 0 4px;
+			}
+			input {
+				width: 100%;
+				padding: 9px 11px;
+				border: 1px solid var(--rand);
+				border-radius: 8px;
+				background: var(--seite);
+				color: var(--text);
+				font: inherit;
+			}
+			input:focus {
+				outline: 2px solid var(--akzent);
+				outline-offset: 1px;
+			}
+			button {
+				font: inherit;
+				cursor: pointer;
+			}
+			.primaer {
+				width: 100%;
+				margin-top: 18px;
+				padding: 10px;
+				border: 0;
+				border-radius: 999px;
+				background: var(--akzent);
+				color: var(--akzent-text);
+				font-weight: 600;
+			}
+			.primaer:disabled {
+				opacity: 0.6;
+				cursor: wait;
+			}
+			.link {
+				margin-top: 14px;
+				border: 0;
+				background: none;
+				color: var(--akzent);
+				padding: 0;
+				font-size: 13px;
+			}
+			.fehler {
+				color: var(--fehler);
+				font-size: 13px;
+				margin: 10px 0 0;
+				min-height: 1em;
+			}
+			.code {
+				font:
+					600 17px/1.6 ui-monospace,
+					Consolas,
+					monospace;
+				letter-spacing: 0.04em;
+				text-align: center;
+				padding: 12px;
+				border: 1px dashed var(--rand);
+				border-radius: 8px;
+				user-select: all;
+				margin-bottom: 12px;
+				color: var(--text);
+			}
+			.warnung {
+				background: var(--hinweis);
+				border: 1px solid var(--hinweis-rand);
+				border-radius: 8px;
+				padding: 10px 12px;
+				font-size: 13px;
+				color: var(--text);
+			}
+			.haken {
+				display: flex;
+				gap: 8px;
+				align-items: flex-start;
+				font-weight: 400;
+				margin-top: 14px;
+			}
+			.haken input {
+				width: auto;
+				margin-top: 3px;
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<!-- Passwort eingeben -->
+			<form id="eingeben" hidden>
+				<h1>Rechenschaft entsperren</h1>
+				<p>Deine Daten sind mit deinem Anwendungspasswort geschützt.</p>
+				<label for="passwort">Anwendungspasswort</label>
+				<input id="passwort" type="password" autocomplete="current-password" required autofocus />
+				<p class="fehler" role="alert"></p>
+				<button class="primaer" type="submit">Entsperren</button>
+				<button class="link" type="button" data-zu="wiederherstellen">Passwort vergessen?</button>
+			</form>
+
+			<!-- Wiederherstellungscode -->
+			<form id="wiederherstellen" hidden>
+				<h1>Mit Wiederherstellungscode öffnen</h1>
+				<p>
+					Den Code hast du beim Festlegen des Passworts aufgeschrieben (8 Gruppen à 4 Zeichen).
+					Danach legst du ein neues Passwort fest.
+				</p>
+				<label for="code">Wiederherstellungscode</label>
+				<input id="code" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-…" required />
+				<p class="fehler" role="alert"></p>
+				<button class="primaer" type="submit">Öffnen</button>
+				<button class="link" type="button" data-zu="eingeben">Zurück zum Passwort</button>
+			</form>
+
+			<!-- Neues Passwort (erster Start ohne Schlüsseldienst oder nach Wiederherstellung) -->
+			<form id="festlegen" hidden>
+				<h1>Anwendungspasswort festlegen</h1>
+				<p id="festlegen-text">
+					Auf diesem System gibt es keinen Schlüsseldienst. Deine Daten werden deshalb mit einem
+					Passwort verschlüsselt, das du bei jedem Start eingibst.
+				</p>
+				<label for="neu">Neues Passwort (mindestens 10 Zeichen)</label>
+				<input id="neu" type="password" autocomplete="new-password" minlength="10" required />
+				<label for="neu2">Passwort wiederholen</label>
+				<input id="neu2" type="password" autocomplete="new-password" minlength="10" required />
+				<p class="fehler" role="alert"></p>
+				<button class="primaer" type="submit">Festlegen</button>
+			</form>
+
+			<!-- Wiederherstellungscode anzeigen -->
+			<form id="code-zeigen" hidden>
+				<h1>Wiederherstellungscode</h1>
+				<p>Schreib dir diesen Code auf und bewahre ihn getrennt vom Rechner auf.</p>
+				<div class="code" id="code-text"></div>
+				<div class="warnung">
+					Ohne Passwort <strong>und</strong> ohne diesen Code kann niemand deine Daten wieder öffnen
+					– auch wir nicht. Er wird nur dieses eine Mal angezeigt.
+				</div>
+				<label class="haken"
+					><input type="checkbox" id="notiert" required /> Ich habe den Code aufgeschrieben.</label
+				>
+				<button class="primaer" type="submit">Weiter</button>
+			</form>
+		</main>
+		<script>
+			const ansichten = ['eingeben', 'wiederherstellen', 'festlegen', 'code-zeigen'];
+			function zeige(name) {
+				for (const a of ansichten) document.getElementById(a).hidden = a !== name;
+				const feld = document.querySelector(`#${name} input`);
+				if (feld) feld.focus();
+			}
+			const fehler = (form, text) => (form.querySelector('.fehler').textContent = text ?? '');
+			async function sende(form, aufruf) {
+				const knopf = form.querySelector('.primaer');
+				knopf.disabled = true;
+				fehler(form, '');
+				try {
+					return await aufruf();
+				} finally {
+					knopf.disabled = false;
+				}
+			}
+			function zeigeCode(code) {
+				document.getElementById('code-text').textContent = code;
+				zeige('code-zeigen');
+			}
+			document
+				.querySelectorAll('[data-zu]')
+				.forEach((b) => b.addEventListener('click', () => zeige(b.dataset.zu)));
+
+			document.getElementById('eingeben').addEventListener('submit', async (e) => {
+				e.preventDefault();
+				const feld = document.getElementById('passwort');
+				const r = await sende(e.target, () => window.sperre.entsperren(feld.value));
+				if (!r.ok) {
+					fehler(e.target, r.fehler);
+					feld.select();
+				}
+			});
+			document.getElementById('wiederherstellen').addEventListener('submit', async (e) => {
+				e.preventDefault();
+				const r = await sende(e.target, () =>
+					window.sperre.wiederherstellen(document.getElementById('code').value)
+				);
+				if (!r.ok) return fehler(e.target, r.fehler);
+				document.getElementById('festlegen-text').textContent =
+					'Code richtig. Leg jetzt ein neues Passwort fest – du bekommst dazu auch einen neuen Wiederherstellungscode.';
+				zeige('festlegen');
+			});
+			document.getElementById('festlegen').addEventListener('submit', async (e) => {
+				e.preventDefault();
+				const neu = document.getElementById('neu').value;
+				if (neu !== document.getElementById('neu2').value)
+					return fehler(e.target, 'Die beiden Passwörter stimmen nicht überein.');
+				const r = await sende(e.target, () => window.sperre.festlegen(neu));
+				if (!r.ok) return fehler(e.target, r.fehler);
+				zeigeCode(r.wiederherstellungscode);
+			});
+			document.getElementById('code-zeigen').addEventListener('submit', (e) => {
+				e.preventDefault();
+				window.sperre.fertig();
+			});
+
+			zeige(
+				new URLSearchParams(location.search).get('art') === 'festlegen' ? 'festlegen' : 'eingeben'
+			);
+		</script>
+	</body>
+</html>

@@ -1,0 +1,64 @@
+/**
+ * Brücke zur Desktop-Hülle (desktop/preload.cjs). Im Browser- und Server-Betrieb gibt es sie nicht,
+ * `desktop()` liefert dann `undefined`.
+ */
+export type PasswortStatus = { gesetzt: boolean; pflicht: boolean };
+export type PasswortErgebnis = { ok: boolean; fehler?: string; wiederherstellungscode?: string };
+
+export type AktualisierungsStatus = {
+	aktiv: boolean;
+	version: string;
+	kanal: 'stabil' | 'beta';
+	zustand: {
+		art:
+			| 'aus'
+			| 'bereit'
+			| 'sucht'
+			| 'aktuell'
+			| 'verfuegbar'
+			| 'laedt'
+			| 'heruntergeladen'
+			| 'fehler';
+		version?: string;
+		/** Download-Seite (nur „verfuegbar“) */
+		url?: string;
+		fortschritt?: number;
+		fehler?: string;
+		geprueftAm?: string;
+	};
+};
+
+export interface DesktopBruecke {
+	kekse(): string;
+	setzeKeks(zeile: string): void;
+	passwort: {
+		status(): Promise<PasswortStatus | null>;
+		/** Festlegen (alt leer) oder ändern */
+		setzen(alt: string, neu: string): Promise<PasswortErgebnis>;
+		entfernen(alt: string): Promise<PasswortErgebnis>;
+	};
+	/** Updates über GitHub-Releases (nur im installierten Programm aktiv) */
+	aktualisierung?: {
+		status(): Promise<AktualisierungsStatus | null>;
+		setzeKanal(kanal: 'stabil' | 'beta'): Promise<boolean>;
+		suchen(): Promise<void>;
+		neustart(): Promise<void>;
+	};
+	/** Ordner über den Systemdialog wählen; null bei Abbruch */
+	waehleOrdner?(titel: string): Promise<string | null>;
+	/** Oberflächensperre nach Leerlauf (nur mit Anwendungspasswort) */
+	appSperre?: {
+		lesen(): Promise<{ minuten: number; auswahl: number[] } | null>;
+		setzen(minuten: number): Promise<{ ok: boolean; fehler?: string }>;
+		/** Sofort sperren; false ohne Anwendungspasswort */
+		jetzt(): Promise<boolean>;
+	};
+}
+
+export const desktop = () =>
+	typeof window === 'undefined'
+		? undefined
+		: (window as { rechenschaftDesktop?: DesktopBruecke }).rechenschaftDesktop;
+
+/** Mindestlänge wie in desktop/schluessel.mjs */
+export const PASSWORT_MINDESTLAENGE = 10;

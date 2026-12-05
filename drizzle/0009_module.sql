@@ -1,0 +1,1 @@
+ALTER TABLE `firmen` ADD `deaktivierte_module` text;
