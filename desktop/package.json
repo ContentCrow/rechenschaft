@@ -82,7 +82,8 @@
 		"nsis": {
 			"oneClick": false,
 			"perMachine": false,
-			"allowToChangeInstallationDirectory": true
+			"allowToChangeInstallationDirectory": true,
+			"artifactName": "Rechenschaft-${version}-windows-${arch}-setup.${ext}"
 		},
 		"electronLanguages": [
 			"de",
@@ -91,7 +92,11 @@
 		"mac": {
 			"target": "dmg",
 			"category": "public.app-category.business",
-			"identity": null
+			"identity": "-",
+			"hardenedRuntime": false
+		},
+		"dmg": {
+			"artifactName": "Rechenschaft-${version}-macos-${arch}.${ext}"
 		},
 		"linux": {
 			"target": [
@@ -100,6 +105,12 @@
 			],
 			"category": "Office",
 			"maintainer": "Rechenschaft <info@rechenschaft.org>"
+		},
+		"appImage": {
+			"artifactName": "Rechenschaft-${version}-linux-${arch}.${ext}"
+		},
+		"deb": {
+			"artifactName": "rechenschaft_${version}_${arch}.${ext}"
 		},
 		"compression": "maximum",
 		"icon": "../static/icons/icon-512.png",

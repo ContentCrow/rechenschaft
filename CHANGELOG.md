@@ -2,8 +2,10 @@
 
 Versionen nach dem Muster `HAUPT.NEBEN.FEHLER`, Vorabversionen mit `-alpha.N` bzw. `-beta.N`.
 
-## Unveröffentlicht
+## 0.1.0-alpha.1 – erste Vorabversion
 
+- Pakete für Windows, macOS (Apple-Chip und Intel, Vorschau) und Linux (AppImage, .deb), gebaut in
+  GitHub Actions, mit Prüfsummen und Herkunftsnachweis
 - Erste Desktop-Fassung (Electron) für Windows, macOS und Linux: läuft lokal ohne offenen Port, ohne
   Anmeldung und ohne Konto
 - Datenbank und abgelegte Dateien verschlüsselt; Schlüssel im Schlüsselbund des Systems oder hinter
