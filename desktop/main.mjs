@@ -725,8 +725,15 @@ globalThis.__rechenschaftMelde = ({ titel, text, url }) => {
 	return true;
 };
 
-// Windows ordnet Benachrichtigungen über die App-Kennung zu (im Installer gesetzt, hier für den Entwicklungsstart)
-if (process.platform === 'win32') app.setAppUserModelId('org.rechenschaft.app');
+// Windows ordnet Taskleiste und Benachrichtigungen über die App-Kennung zu. Die Kennung des
+// Installers bekommt nur das installierte Programm: Teilen Entwicklungsstart und Testläufe
+// (RECHENSCHAFT_DATEN) sie, übernimmt Windows deren Symbol (Electron) auch für die installierte App.
+if (process.platform === 'win32')
+	app.setAppUserModelId(
+		app.isPackaged && !process.env.RECHENSCHAFT_DATEN
+			? 'org.rechenschaft.app'
+			: 'org.rechenschaft.app.entwicklung'
+	);
 
 app.whenReady().then(async () => {
 	let wiederhergestellt;
