@@ -2,7 +2,7 @@
 
 Versionen nach dem Muster `HAUPT.NEBEN.FEHLER`, Vorabversionen mit `-alpha.N` bzw. `-beta.N`.
 
-## Nächste Version
+## 0.1.0-alpha.2 – Sicherung, Übergabe an die Steuerberatung, Feinschliff
 
 **Geld und Übergabe**
 
