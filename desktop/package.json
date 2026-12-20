@@ -18,7 +18,7 @@
 	"dependencies": {
 		"better-sqlite3": "npm:better-sqlite3-multiple-ciphers@13.0.3",
 		"electron-updater": "6.8.12",
-		"fast-xml-parser": "^4.5.7",
+		"fast-xml-parser": "^5.12.1",
 		"pdf-lib": "^1.17.1",
 		"pdfjs-dist": "^4.10.38",
 		"read-excel-file": "^9.3.14"
@@ -37,6 +37,7 @@
 			"main.mjs",
 			"preload.cjs",
 			"schluessel.mjs",
+			"wiederherstellung.mjs",
 			"aktualisierung.mjs",
 			"sperre.html",
 			"sperre-preload.cjs",
@@ -128,5 +129,14 @@
 			}
 		],
 		"generateUpdatesFilesForAllChannels": true
+	},
+	"overrides": {
+		"electron-updater": {
+			"semver": "^7.8.6"
+		},
+		"app-builder-lib": {
+			"semver": "^7.8.6",
+			"tar": "^8.1.10"
+		}
 	}
 }

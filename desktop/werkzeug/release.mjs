@@ -2,12 +2,14 @@
 // Aufruf: node desktop/werkzeug/release.mjs <Tag> <Ordner mit den Build-Artefakten> <Zielordner>
 //
 // - Tag, package.json und desktop/package.json müssen dieselbe Version tragen
-// - Installer, Blockmaps und Update-Dateien aus allen Build-Jobs in einen Ordner
+// - Genau die erwarteten Installer, Blockmaps und Update-Dateien aus allen Build-Jobs, sonst Abbruch
+// - Dateiformat und Architektur der Pakete, Größe und SHA-512 gegen die Update-Dateien
 // - latest-mac.yml der beiden Mac-Builds (x64, arm64) zu einer Datei zusammenführen
 // - SHA256SUMS und Versionshinweise (Abschnitt der Version aus CHANGELOG.md)
 import { createHash } from 'node:crypto';
 import {
 	copyFileSync,
+	existsSync,
 	mkdirSync,
 	readFileSync,
 	readdirSync,
@@ -35,51 +37,79 @@ for (const datei of ['package.json', 'desktop/package.json']) {
 }
 
 // 2. Dateien einsammeln (jeder Build-Job liegt in einem eigenen Unterordner)
-const RELEASE_DATEI = /\.(exe|dmg|AppImage|deb|blockmap)$|^latest(-mac|-linux)?\.yml$/;
+// Erwartet wird genau diese Liste: fehlt etwas oder liegt etwas anderes dabei, bricht der Lauf ab.
+const PAKETE = {
+	[`Rechenschaft-${version}-windows-x64-setup.exe`]: { yml: 'latest.yml', format: 'exe' },
+	[`Rechenschaft-${version}-linux-x86_64.AppImage`]: {
+		yml: 'latest-linux.yml',
+		format: 'appimage-x64'
+	},
+	[`rechenschaft_${version}_amd64.deb`]: { yml: 'latest-linux.yml', format: 'deb-amd64' },
+	[`Rechenschaft-${version}-macos-arm64.dmg`]: { yml: 'latest-mac.yml', format: 'dmg' },
+	[`Rechenschaft-${version}-macos-x64.dmg`]: { yml: 'latest-mac.yml', format: 'dmg' }
+};
+const BLOCKMAPS = Object.keys(PAKETE)
+	.filter((n) => /\.(exe|dmg)$/.test(n))
+	.map((n) => `${n}.blockmap`);
+const YML = { 'latest.yml': 1, 'latest-linux.yml': 1, 'latest-mac.yml': 2 };
+
+const RELEASE_DATEI = /\.(exe|dmg|AppImage|deb|blockmap|yml)$/;
 const alle = (ordner) =>
 	readdirSync(ordner).flatMap((n) => {
 		const p = join(ordner, n);
 		return statSync(p).isDirectory() ? alle(p) : [p];
 	});
 const gefunden = alle(quelle).filter((p) => RELEASE_DATEI.test(basename(p)));
+for (const [name, anzahl] of [
+	...[...Object.keys(PAKETE), ...BLOCKMAPS].map((n) => [n, 1]),
+	...Object.entries(YML)
+]) {
+	const n = gefunden.filter((p) => basename(p) === name).length;
+	if (n !== anzahl) abbruch(`${name}: ${anzahl} erwartet, ${n} gefunden.`);
+}
+const unbekannt = gefunden
+	.map((p) => basename(p))
+	.filter((n) => !(n in PAKETE) && !BLOCKMAPS.includes(n) && !(n in YML));
+if (unbekannt.length) abbruch(`Unerwartete Dateien: ${unbekannt.join(', ')}`);
+
+// Das Ziel muss leer sein, sonst zählten Reste eines früheren Laufs mit
+if (existsSync(ziel) && readdirSync(ziel).length) abbruch(`Der Zielordner ${ziel} ist nicht leer.`);
 mkdirSync(ziel, { recursive: true });
+for (const p of gefunden)
+	if (basename(p) !== 'latest-mac.yml') copyFileSync(p, join(ziel, basename(p)));
+writeFileSync(
+	join(ziel, 'latest-mac.yml'),
+	fuehreMacYmlZusammen(
+		gefunden.filter((p) => basename(p) === 'latest-mac.yml').map((p) => readFileSync(p, 'utf8'))
+	)
+);
 
-const macYml = [];
-for (const p of gefunden) {
-	const name = basename(p);
-	if (name === 'latest-mac.yml') {
-		macYml.push(readFileSync(p, 'utf8'));
-		continue;
-	}
-	if (gefunden.some((q) => q !== p && basename(q) === name)) abbruch(`${name} kommt doppelt vor.`);
-	copyFileSync(p, join(ziel, name));
+// Update-Dateien: Version, und je Paket Größe und SHA-512 aus den tatsächlichen Bytes
+const angaben = Object.fromEntries(
+	Object.keys(YML).map((n) => [n, leseYml(readFileSync(join(ziel, n), 'utf8'))])
+);
+for (const [n, y] of Object.entries(angaben))
+	if (y.version !== version) abbruch(`${n} nennt Version ${y.version}, erwartet ${version}.`);
+
+// 3. Pakete prüfen, Prüfsummen schreiben
+const summen = [];
+for (const [name, { yml, format }] of Object.entries(PAKETE).sort(([x], [y]) => (x < y ? -1 : 1))) {
+	const inhalt = readFileSync(join(ziel, name));
+	if (dateiformat(inhalt) !== format)
+		abbruch(
+			`${name} ist kein gültiges Paket (${format} erwartet, ${dateiformat(inhalt)} gelesen).`
+		);
+	const eintrag = angaben[yml].dateien.filter((d) => d.url === name);
+	if (eintrag.length !== 1) abbruch(`${name} steht ${eintrag.length}-mal in ${yml}.`);
+	if (eintrag[0].size !== inhalt.length)
+		abbruch(`${name}: ${inhalt.length} Byte, ${yml} nennt ${eintrag[0].size}.`);
+	if (eintrag[0].sha512 !== createHash('sha512').update(inhalt).digest('base64'))
+		abbruch(`${name}: SHA-512 stimmt nicht mit ${yml} überein.`);
+	summen.push(`${createHash('sha256').update(inhalt).digest('hex')}  ${name}`);
 }
-if (macYml.length) writeFileSync(join(ziel, 'latest-mac.yml'), fuehreMacYmlZusammen(macYml));
-
-// Erwartet: je ein Installer für Windows, Linux (AppImage, deb) und beide Mac-Architekturen
-const namen = readdirSync(ziel);
-const erwartet = [
-	/-windows-x64-setup\.exe$/,
-	/-linux-(x86_64|x64)\.AppImage$/,
-	/_(amd64|x64)\.deb$/,
-	/-macos-x64\.dmg$/,
-	/-macos-arm64\.dmg$/
-];
-for (const muster of erwartet) {
-	if (!namen.some((n) => muster.test(n) && n.includes(version)))
-		abbruch(`Kein Paket für ${muster}.`);
-}
-
-// 3. Prüfsummen
-const summen = namen
-	.filter((n) => !n.endsWith('.blockmap') && !n.endsWith('.yml'))
-	.sort()
-	.map(
-		(n) =>
-			`${createHash('sha256')
-				.update(readFileSync(join(ziel, n)))
-				.digest('hex')}  ${n}`
-	);
+for (const [n, y] of Object.entries(angaben))
+	for (const d of y.dateien)
+		if (PAKETE[d.url]?.yml !== n) abbruch(`${n} verweist auf eine fremde Datei: ${d.url}`);
 writeFileSync(join(ziel, 'SHA256SUMS'), summen.join('\n') + '\n');
 
 // 4. Versionshinweise
@@ -94,8 +124,47 @@ const installation = readFileSync(join(import.meta.dirname, 'release-installatio
 	.replaceAll('{version}', version);
 writeFileSync(join(ziel, '..', 'versionshinweise.md'), `${abschnitt}\n\n${installation.trim()}\n`);
 
-console.log(`Release ${tag}: ${namen.length + 1} Dateien in ${ziel}`);
+console.log(`Release ${tag}: ${readdirSync(ziel).length} Dateien in ${ziel}`);
 for (const z of summen) console.log(`  ${z}`);
+
+/**
+ * Format am Inhalt erkennen, nicht am Namen: Ein leerer oder vertauschter Platzhalter fällt auf.
+ * Die Architektur im DMG prüft der Build-Job (lipo), weil der Inhalt komprimiert ist.
+ * @param {Buffer} b
+ */
+function dateiformat(b) {
+	if (b.subarray(0, 2).toString('latin1') === 'MZ') {
+		// NSIS-Installer sind selbst immer 32 Bit; die Architektur der App prüft der Paketbau
+		const pe = b.length > 0x40 ? b.readUInt32LE(0x3c) : 0;
+		return pe && b.subarray(pe, pe + 4).toString('latin1') === 'PE\0\0' ? 'exe' : 'MZ ohne PE';
+	}
+	if (
+		b.subarray(0, 4).toString('latin1') === '\x7fELF' &&
+		b.subarray(8, 11).toString('latin1') === 'AI\x02'
+	)
+		return b.readUInt16LE(18) === 0x3e ? 'appimage-x64' : 'AppImage, andere Architektur';
+	if (b.subarray(0, 8).toString('latin1') === '!<arch>\n')
+		return b.subarray(8, 21).toString('latin1') === 'debian-binary' ? 'deb-amd64' : 'ar-Archiv';
+	if (b.length > 512 && b.subarray(-512, -508).toString('latin1') === 'koly') return 'dmg';
+	return 'unbekannt';
+}
+
+/** Liest Version und Dateiliste einer Update-Datei (flaches Format von electron-builder) */
+function leseYml(text) {
+	const dateien = [];
+	let version = '';
+	for (const z of text.replace(/\r\n/g, '\n').split('\n')) {
+		const [, liste, name, wert] = /^(\s*(?:- )?)(\w+): (.*)$/.exec(z) ?? [];
+		if (!name) continue;
+		const klar = wert.replace(/^(['"])(.*)\1$/, '$2');
+		if (liste === '' && name === 'version') version = klar;
+		else if (liste.includes('-') && name === 'url')
+			dateien.push({ url: klar, sha512: '', size: 0 });
+		else if (liste && name === 'sha512') dateien.at(-1).sha512 = klar;
+		else if (liste && name === 'size') dateien.at(-1).size = Number(klar);
+	}
+	return { version, dateien };
+}
 
 /**
  * Führt die latest-mac.yml der Builds zusammen: gemeinsame Kopfdaten aus der ersten Datei,

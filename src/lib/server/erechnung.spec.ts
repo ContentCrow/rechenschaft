@@ -123,6 +123,35 @@ describe('E-Rechnung lesen', () => {
 		expect(v.hinweise.join(' ')).toMatch(/Mehrere Steuersätze \(19 %, 7 %\)/);
 	});
 
+	it('liest Zeichenreferenzen, aber nur einmal', () => {
+		const mit = (name: string) =>
+			leseERechnungXml(UBL.replaceAll('Webhost GmbH', name)).verkaeufer.name;
+		expect(mit('M&#252;ller &#x26; S&#xF6;hne')).toBe('Müller & Söhne');
+		expect(mit('A &lt;B&gt; &quot;C&quot; &apos;D&apos;')).toBe(`A <B> "C" 'D'`);
+		// Doppelt maskiert: genau eine Stufe auflösen
+		expect(mit('&amp;#252; &amp;lt;')).toBe('&#252; &lt;');
+		// Unerlaubte Zeichen bleiben stehen, statt als Steuerzeichen im Beleg zu landen
+		expect(mit('X&#0;&#x1F;&#xD800;')).toBe('X&#0;&#x1F;&#xD800;');
+		expect(mit('<![CDATA[R&#38;D &amp; Co]]>')).toBe('R&#38;D &amp; Co');
+	});
+
+	it('präparierte Dateien blockieren das Programm nicht', () => {
+		const n = 400_000;
+		const dateien = [
+			`<Invoice ${'a'.repeat(n)}></Invoice>`,
+			`<Invoice x="${' a='.repeat(n)}></Invoice>`,
+			// fast-xml-parser 4 brauchte dafür quadratisch viel Zeit (40.000 Leerzeichen: 1,4 s)
+			`<Invoice a${' '.repeat(n)}></Invoice>`,
+			`<Invoice>${'<a'.repeat(n)}`,
+			`<Invoice>${'<a>'.repeat(5000)}${'</a>'.repeat(5000)}</Invoice>`,
+			`<Invoice><!--${'-'.repeat(n)}</Invoice>`,
+			`<Invoice><![CDATA[${']'.repeat(n)}</Invoice>`
+		];
+		const beginn = performance.now();
+		for (const d of dateien) expect(() => leseERechnungXml(d)).toThrow(/Kein gültiges XML/);
+		expect(performance.now() - beginn).toBeLessThan(5000);
+	});
+
 	it('UN/CEFACT CII (ZUGFeRD-Profil EN 16931): USt-IdNr. statt Steuernummer', () => {
 		const r = leseERechnungXml(Buffer.from('\uFEFF' + CII));
 		expect(r).toMatchObject({

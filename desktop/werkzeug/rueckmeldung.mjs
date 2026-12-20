@@ -88,7 +88,7 @@ try {
 		!GEHEIM.some((g) => vorschau.includes(g)),
 		'Vorschau ohne Namen, Firma, Kunde, Benutzername'
 	);
-	await f.locator('details summary').click();
+	await f.locator('summary:has-text("Protokoll und Systemdaten")').click();
 	await f.screenshot({ path: join(AUSGABE, 'rueckmeldung-seite.png'), fullPage: true });
 	const system = await f.locator('details dl').textContent();
 	pruefe(/Betriebssystem/.test(system) && /Electron/.test(system), 'Vorschau zeigt Systemdaten');
@@ -97,8 +97,17 @@ try {
 	await f.fill('textarea[name=text]', 'Nach dem Öffnen von Beispiel GmbH kommt ein Fehler.');
 	await f.fill('textarea[name=kontext]', 'Kunde Grünwerk Gartenbau GmbH geöffnet');
 	await f.fill('input[name=kontakt]', 'rueckfrage@example.org');
+	// Der eigene Text ist vor dem Senden so zu sehen, wie er hinausgeht
+	await f.locator('summary:has-text("Meinen Text")').click();
+	await f
+		.locator('details p:has-text("Nach dem Öffnen von ‹Firma› kommt ein Fehler.")')
+		.waitFor({ timeout: 10000 });
+	pruefe(
+		await f.locator('details p:has-text("Kunde ‹Kunde› geöffnet")').isVisible(),
+		'Vorschau zeigt den eigenen Text nach dem Filter'
+	);
 	await f.click('button:has-text("Fehlermeldung senden")');
-	await f.locator('text=Danke, ist angekommen!').waitFor({ timeout: 30000 });
+	await f.locator('text=Danke, wir haben es angenommen').waitFor({ timeout: 30000 });
 	const m1 = empfangen.at(-1)?.meldung;
 	pruefe(m1?.art === 'fehler' && m1.format === 1, 'Fehlermeldung empfangen');
 	pruefe(
@@ -128,7 +137,7 @@ try {
 	await f.goto('app://rechenschaft/rueckmeldung?art=vorschlag');
 	await f.fill('textarea[name=text]', 'Wiederkehrende Rechnungen jeden Monat');
 	await f.click('button:has-text("Vorschlag senden")');
-	await f.locator('text=Danke, ist angekommen!').waitFor({ timeout: 30000 });
+	await f.locator('text=Danke, wir haben es angenommen').waitFor({ timeout: 30000 });
 	const m2 = empfangen.at(-1)?.meldung;
 	pruefe(
 		m2?.art === 'vorschlag' && !m2.system && !m2.protokoll,

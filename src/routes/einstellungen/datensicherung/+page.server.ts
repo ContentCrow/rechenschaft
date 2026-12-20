@@ -14,11 +14,17 @@ import {
 	sichere,
 	sicherungLaeuft,
 	sicherungsAmpel,
+	zielAmpel,
 	zieleListe
 } from '#lib/server/sicherung.js';
 import { erzeugeSshSchluessel, leseZielEingabe } from '#lib/server/sicherungsZiele.js';
 import { resticProgramm } from '#lib/server/resticAufruf.js';
-import { pruefeZiel, wiederhergestelltHinweis } from '#lib/server/wiederherstellung.js';
+import {
+	laufendeProben,
+	pruefeZiel,
+	wiederhergestelltHinweis
+} from '#lib/server/wiederherstellung.js';
+import { fehlertext, protokolliere } from '#lib/server/protokoll.js';
 import { bestaetigeNotfallblatt, notfallblattAktuell } from '#lib/server/notfallblatt.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -30,6 +36,7 @@ export const load: PageServerLoad = () => {
 	return {
 		programm: resticProgramm() !== null,
 		laeuft: sicherungLaeuft(),
+		proben: laufendeProben(),
 		ampel: sicherungsAmpel(db),
 		notfallblattBestaetigt: e.notfallblattBestaetigtAm?.toISOString() ?? null,
 		notfallblattAktuell: notfallblattAktuell(db),
@@ -45,6 +52,8 @@ export const load: PageServerLoad = () => {
 			letzteSicherungAm: z.letzteSicherungAm?.toISOString() ?? null,
 			letzteProbeAm: z.letzteProbeAm?.toISOString() ?? null,
 			letzterFehler: z.letzterFehler,
+			probeFehler: z.probeFehler,
+			ampel: zielAmpel(z),
 			gleichesLaufwerk: z.art === 'ordner' && gleichesLaufwerk(DATEN_VERZEICHNIS, z.adresse)
 		})),
 		laeufe: letzteLaeufe(db, undefined, 15).map((l) => ({
@@ -123,9 +132,16 @@ export const actions = {
 	},
 	jetzt: async ({ request, locals }) => {
 		const id = Number((await request.formData()).get('id'));
-		if (sicherungLaeuft()) return { gestartet: true };
-		// Läuft im Hintergrund weiter; die Seite fragt den Stand ab
-		void sichere(db, DATEN_VERZEICHNIS, nutzerFirma(locals), id ? [id] : undefined);
+		// Läuft im Hintergrund weiter; die Seite fragt den Stand ab. Läuft schon eine Sicherung ohne
+		// dieses Ziel, kommt es danach an die Reihe.
+		sichere(db, DATEN_VERZEICHNIS, nutzerFirma(locals), id ? [id] : undefined).catch((e) =>
+			protokolliere(db, {
+				quelle: 'server',
+				pfad: 'Datensicherung',
+				status: 0,
+				meldung: fehlertext(e)
+			})
+		);
 		return { gestartet: true };
 	}
 } satisfies Actions;

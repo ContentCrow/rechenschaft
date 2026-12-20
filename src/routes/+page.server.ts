@@ -17,6 +17,8 @@ import {
 	type Vergleich,
 	type Zeitraum
 } from '#lib/domain/dashboard.js';
+import { sicherungsAmpel, zieleListe } from '#lib/server/sicherung.js';
+import { resticProgramm } from '#lib/server/resticAufruf.js';
 import { listeAngebote } from '#lib/server/angebote.js';
 import { kundenName } from '#lib/domain/kunde.js';
 import { heuteIso } from '#lib/domain/datum.js';
@@ -77,7 +79,19 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 	const angeboteOffen = angebote.filter((a) => a.anzeigeStatus === 'offen');
 	const namen = new Map(kunden.map((k) => [k.id, k.name]));
 
+	// Letzte Sicherung: das aktive Ziel, das am längsten zurückliegt, bestimmt die Aussage
+	const aktiveZiele = resticProgramm() ? zieleListe(db).filter((z) => z.aktiv) : [];
+	const gesichert = aktiveZiele.map((z) => z.letzteSicherungAm?.getTime() ?? 0);
+
 	return {
+		/** Nur in der Desktop-App; null heißt: hier gibt es keine Datensicherung */
+		sicherung: resticProgramm()
+			? {
+					...sicherungsAmpel(db),
+					ziele: aktiveZiele.length,
+					zuletzt: gesichert.length ? Math.min(...gesichert) || null : null
+				}
+			: null,
 		kunden,
 		todos: offen.slice(0, TODOS_AUF_UEBERSICHT),
 		todosGesamt: offen.length,
@@ -114,6 +128,9 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 			offenCent: rechnungen.reduce((s, r) => s + r.offenCent, 0),
 			offenAnzahl: rechnungen.length,
 			ueberfaellig: rechnungen.filter((r) => r.ueberfaellig).length,
+			ueberfaelligCent: rechnungen
+				.filter((r) => r.ueberfaellig)
+				.reduce((s, r) => s + r.offenCent, 0),
 			minutenMonat: zeitenMonat.reduce((s, z) => s + zaehlendeMinuten(z), 0),
 			angeboteOffenCent: angeboteOffen.reduce((s, a) => s + a.summeBruttoCent, 0),
 			angeboteOffenAnzahl: angeboteOffen.length,

@@ -2,6 +2,9 @@
 	import { onMount } from 'svelte';
 	import Hinweis from '#lib/components/Hinweis.svelte';
 	import { desktop, type AktualisierungsStatus } from '#lib/desktop.js';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 
 	let status: AktualisierungsStatus | null = $state(null);
 	let geladen = $state(false);
@@ -48,7 +51,8 @@
 			</p>
 		{:else}
 			<p class="mt-2 text-sm text-stone-600">
-				Installiert: <strong>Rechenschaft {status.version}</strong>. Neue Versionen werden gemeldet,
+				Installiert: <strong>Rechenschaft {status.version}</strong>{#if data.bau}
+					<span class="text-hinweis">(Build {data.bau})</span>{/if}. Neue Versionen werden gemeldet,
 				installiert wird noch von Hand über die Download-Seite – automatisch erst, wenn die Pakete
 				signiert sind. Deine Daten bleiben dabei unverändert; vor einer Änderung am Datenbestand
 				legt die App eine Kopie an.
@@ -58,7 +62,7 @@
 				<input
 					type="checkbox"
 					class="mt-0.5 rounded border-stone-300"
-					checked={status.automatisch}
+					checked={status.automatisch === true}
 					onchange={(e) => automatisch(e.currentTarget.checked)}
 				/>
 				<span
@@ -124,6 +128,11 @@
 				{:else if status.zustand.art === 'aktuell'}
 					<p class="text-stone-600">
 						Auf dem neuesten Stand (geprüft {datum(status.zustand.geprueftAm)}).
+					</p>
+				{:else if status.zustand.art === 'keine-stabile'}
+					<p class="text-stone-600">
+						Es gibt noch keine stabile Version (geprüft {datum(status.zustand.geprueftAm)}). Wer
+						Vorabversionen testen möchte, wählt den Kanal „Beta“.
 					</p>
 				{:else if status.zustand.art === 'fehler'}
 					<Hinweis art="fehler" text={`Suche fehlgeschlagen: ${status.zustand.fehler}`} />

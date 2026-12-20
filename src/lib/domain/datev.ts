@@ -48,6 +48,11 @@ export const KONTEN = {
 		konto: { '03': '8195', '04': '4185' }
 	},
 	erloese19: { titel: 'Erlöse 19 % USt', konto: { '03': '8400', '04': '4400' } },
+	erloese7: { titel: 'Erlöse 7 % USt', konto: { '03': '8300', '04': '4300' } },
+	erloeseOhne: {
+		titel: 'Erlöse ohne Automatik (steuerfrei oder anderer Satz, bitte zuordnen)',
+		konto: { '03': '8200', '04': '4200' }
+	},
 	privatentnahme: { titel: 'Privatentnahmen', konto: { '03': '1800', '04': '2100' } },
 	privateinlage: { titel: 'Privateinlagen', konto: { '03': '1890', '04': '2180' } },
 	darlehen: {
@@ -198,6 +203,8 @@ export interface Buchung {
 	datum: string;
 	beleg: string;
 	text: string;
+	/** Geschäftsvorfall, zu dem die Buchung gehört (nicht Teil des Stapels) */
+	quelle?: { typ: 'rechnung' | 'ausgabe' | 'anlage' | 'finanzierung'; id: number };
 }
 
 const q = (s: string) => `"${s.replace(/"/g, '""')}"`;

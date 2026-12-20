@@ -4,6 +4,7 @@ import { firmen } from './db/schema';
 import { richteEin } from './einrichtung';
 import { protokolliere } from './protokoll';
 import {
+	anonymerText,
 	baueMeldung,
 	leseEingabe,
 	meldungAlsText,
@@ -154,6 +155,28 @@ describe('baueMeldung', () => {
 		expect(meldungAlsText(vorschlag)).toMatch(
 			/^Rechenschaft – Vorschlag\nBitte an info@rechenschaft.org/
 		);
+	});
+});
+
+describe('anonymerText', () => {
+	it('zeigt den eigenen Text genau so, wie er gesendet wird', async () => {
+		const { db, firmaId } = await aufbau();
+		const eigener = {
+			text: 'Bei Erika Muster Design geht nichts',
+			kontext: 'Herr Unbekannt zahlte 120 €'
+		};
+		const v = anonymerText(db, firmaId, eigener);
+		expect(v.text).toBe('Bei ‹Firma› geht nichts');
+		// Was der Filter nicht kennt, bleibt sichtbar stehen: Darum muss die Person selbst prüfen
+		expect(v.kontext).toBe('Herr Unbekannt zahlte 120 €');
+		const m = baueMeldung(db, firmaId, {
+			...eigener,
+			art: 'fehler',
+			kontakt: '',
+			mitDaten: false,
+			id: '00000000-0000-4000-8000-000000000009'
+		});
+		expect({ text: m.text, kontext: m.kontext }).toEqual(v);
 	});
 });
 

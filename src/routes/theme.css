@@ -69,6 +69,11 @@
 	@apply flex size-10 shrink-0 items-center justify-center rounded-full border border-stone-300 text-stone-700 transition-colors hover:border-teal-600 hover:bg-teal-50 hover:text-teal-800 focus-visible:ring-2 focus-visible:ring-teal-600/40 focus-visible:outline-none;
 }
 
+/* Eintrag in einem Aufklappmenü (Menue.svelte) */
+@utility menue-eintrag {
+	@apply block w-full px-4 py-2 text-left text-sm whitespace-normal text-stone-800 hover:bg-stone-50 focus-visible:bg-stone-50;
+}
+
 @utility knopf-rund {
 	@apply flex size-7 items-center justify-center rounded-full bg-white text-xs text-stone-500 shadow-md ring-1 ring-stone-200 hover:text-red-700 hover:shadow-lg;
 }
@@ -204,4 +209,20 @@
 /* Seitenhintergrund (hell: stone-100, dunkel: fast schwarz) */
 @utility bg-seite {
 	background-color: var(--seite, var(--color-stone-100));
+}
+
+/* Papieransicht (Rechnung, Angebot) auf der Detailseite verkleinert, damit das Blatt ganz zu sehen ist */
+.dokument-rahmen {
+	zoom: 0.85;
+}
+@media (max-width: 900px) {
+	.dokument-rahmen {
+		zoom: 0.5;
+	}
+}
+@media (min-width: 1280px) and (max-width: 1400px) {
+	/* Daneben steht die Seitenspalte */
+	.dokument-rahmen {
+		zoom: 0.8;
+	}
 }

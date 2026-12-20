@@ -35,7 +35,12 @@
 	<div class="flex flex-wrap items-center gap-3 text-sm">
 		<div class="w-full sm:w-80">
 			{#key data.kundeId}
-				<KundenAuswahl kunden={data.kunden} wert={data.kundeId} beiWahl={filtern} />
+				<KundenAuswahl
+					kunden={data.kunden}
+					wert={data.kundeId}
+					beschriftung="Nach Kunde filtern"
+					beiWahl={filtern}
+				/>
 			{/key}
 		</div>
 		{#if data.kundeId}

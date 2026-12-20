@@ -4,7 +4,7 @@
 // nicht auf (so geschehen: better-sqlite3 fehlte im installierten Programm, die Tests liefen grün).
 import { cpSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 
 const WURZEL = resolve(import.meta.dirname, '../..');
 const ENTPACKT = join(WURZEL, 'desktop/paket/win-unpacked');
@@ -17,7 +17,11 @@ export function programm(gepackt) {
 			args: [join(WURZEL, 'desktop')]
 		};
 	if (!existsSync(ENTPACKT)) throw new Error('Kein Paket: zuerst in desktop/ „npm run paket“.');
-	const ziel = join(tmpdir(), 'rechenschaft-gepackt-test');
+	// Je Prüfung ein eigener Ordner, damit mehrere gleichzeitig laufen können
+	const ziel = join(
+		tmpdir(),
+		`rechenschaft-gepackt-${basename(process.argv[1] ?? 'test', '.mjs')}`
+	);
 	rmSync(ziel, { recursive: true, force: true });
 	cpSync(ENTPACKT, ziel, { recursive: true });
 	return { executablePath: join(ziel, 'Rechenschaft.exe') };

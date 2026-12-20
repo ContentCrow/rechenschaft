@@ -271,7 +271,13 @@ function schemaStand(db: DB): number | null {
  * weitergegeben, das Manifest folgt am Ende, wenn alle Prüfsummen bekannt sind. Der Import findet
  * manifest.json an beliebiger Stelle. So braucht ein großer Export nur Speicher für eine Datei.
  */
-export function vollExportEintraege(db: DB, basis: string, firmaId: number) {
+export function vollExportEintraege(
+	db: DB,
+	basis: string,
+	firmaId: number,
+	/** Kennung der Sicherung, zu der dieser Export gehört (sonst leer) */
+	generation?: string
+) {
 	const jetzt = new Date();
 	const ergebnis: { manifest?: Manifest } = {};
 	function* eintraege(): Generator<ZipEintrag> {
@@ -312,6 +318,7 @@ export function vollExportEintraege(db: DB, basis: string, firmaId: number) {
 			app: APP_VERSION,
 			schemaStand: schemaStand(db),
 			erstelltAm: jetzt.toISOString(),
+			...(generation ? { generation } : {}),
 			tabellen: Object.fromEntries(g.tabellen.map((t) => [t.name, t.zeilen.length])),
 			dateien: enthalten,
 			hashes,
@@ -330,8 +337,8 @@ export function vollExportEintraege(db: DB, basis: string, firmaId: number) {
 }
 
 /** Vollexport als ZIP-Strom (Teile), z. B. für die Sicherung oder den Download */
-export function vollExportStrom(db: DB, basis: string, firmaId: number) {
-	const { eintraege, ergebnis } = vollExportEintraege(db, basis, firmaId);
+export function vollExportStrom(db: DB, basis: string, firmaId: number, generation?: string) {
+	const { eintraege, ergebnis } = vollExportEintraege(db, basis, firmaId, generation);
 	return { teile: zipTeile(eintraege), ergebnis };
 }
 
@@ -350,6 +357,8 @@ export interface Manifest {
 	app?: string;
 	schemaStand?: number | null;
 	erstelltAm?: string;
+	/** Nur in Sicherungen: dieselbe Kennung wie im Manifest des Datenstands */
+	generation?: string;
 	tabellen?: Record<string, number>;
 	dateien?: number;
 	/** ab Version 2: SHA-256 je Datei (Name im Export → Prüfsumme) */

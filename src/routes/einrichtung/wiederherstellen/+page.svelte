@@ -58,6 +58,8 @@
 
 		{#if !data.moeglich}
 			<p class="text-normal">Die Wiederherstellung gibt es nur in der Desktop-App.</p>
+		{:else if data.hindernis}
+			<p class="rounded-md bg-amber-50 p-3 text-sm text-amber-900">{data.hindernis}</p>
 		{:else if form && 'neustart' in form}
 			<div
 				role="status"

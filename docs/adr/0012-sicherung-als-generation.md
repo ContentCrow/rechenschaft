@@ -41,6 +41,28 @@ ersten Abschluss bestätigt wird.
   Beenden wird gesichert, wenn die letzte Sicherung älter als eine Stunde ist, mit Fortschritt und
   Abbruchknopf, höchstens 15 Minuten. `forget --prune` läuft höchstens wöchentlich.
 
+## Ergänzung vom 20.12.2026
+
+- **Ein Stand für beides:** Der Export entsteht aus der eingefrorenen Datenbankkopie der Generation,
+  nicht aus der laufenden. Nach dem Schreiben wird er aus dem Archiv zurückgelesen und gegen sein
+  Manifest geprüft. Erst dann zählt die Sicherung.
+- **Kennzahlen verschlüsselt:** Offene Posten und Summen stehen in `kennzahlen.bin`, verschlüsselt wie
+  die Ablagedateien, und nicht mehr in `manifest.json`. Das Manifest liegt während der Sicherung
+  unverschlüsselt im Datenordner und enthält nur noch technische Angaben.
+- **Ampel je Ziel:** Die Gesamtampel ist so gut wie das schlechteste aktive Ziel. Eine fehlgeschlagene
+  Probe macht rot. Der Versuch wird gespeichert, sodass das nächste Ziel an die Reihe kommt und ein
+  defektes Archiv nicht alle 15 Minuten gelesen wird.
+- **Archiv nur beim Einrichten anlegen:** Ist es später nicht am Ziel (Laufwerk ab, Ordner verschoben),
+  scheitert der Lauf mit einer Meldung. Ein stillschweigend neues, leeres Archiv sähe nach einer
+  vollständigen Sicherung aus. Nach einem gescheiterten Lauf fragt auch das nächste Beenden wieder.
+- **Übernahme mit Protokoll:** Der Tausch des Bestands nach einer Wiederherstellung läuft in Phasen
+  (`bereit`, `tausch`, `getauscht`, `zurueck`), die vor jedem Schritt auf der Platte stehen
+  (`desktop/wiederherstellung.mjs`). Nach einem Abbruch an beliebiger Stelle setzt der nächste Start
+  fort oder kehrt zum alten Bestand samt altem Schlüssel zurück. Bestätigt wird erst, wenn die App mit
+  dem neuen Bestand läuft.
+- **Beenden:** Scheitert die Sicherung vor dem Beenden, entscheidet die Person: erneut versuchen,
+  zurück zur App oder ohne Sicherung beenden.
+
 ## Betrachtete Alternativen
 
 - **Nur den verschlüsselten Datenstand sichern:** Das wäre schlanker, aber ohne die App kaum

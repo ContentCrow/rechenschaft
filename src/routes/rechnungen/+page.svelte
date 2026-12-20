@@ -161,7 +161,7 @@
 			<li class="rounded-lg bg-white p-6 text-center text-sm text-stone-500">Keine Rechnungen.</li>
 		{/each}
 	</ul>
-	<div class="hidden overflow-x-auto rounded-lg bg-white shadow-sm md:block">
+	<div class="relative hidden overflow-x-auto rounded-lg bg-white shadow-sm md:block">
 		<table class="w-full text-left text-sm">
 			<thead class="border-b border-stone-200 text-stone-500">
 				<tr>

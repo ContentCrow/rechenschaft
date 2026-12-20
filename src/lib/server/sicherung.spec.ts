@@ -1,6 +1,7 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { istKlartext, oeffneDatenbank, type DB } from './db/oeffnen';
 import { richteEin } from './einrichtung';
@@ -12,22 +13,18 @@ import {
 	bereiteWiederherstellungVor,
 	leseSchluessel,
 	listeGenerationen,
-	pruefeZiel
+	pruefeZiel,
+	raeumeSicherungsResteAuf
 } from './wiederherstellung';
 import {
 	erstelleSchnappschuss,
+	leseKennzahlen,
 	oeffneKopie,
 	schluesselPruefwert,
 	STAND_ORDNER
 } from './schnappschuss';
+import { archivZiel, mitRestic, programm } from './sicherung.testhilfe';
 import Cipher from 'better-sqlite3-multiple-ciphers';
-
-const programm = resolve(
-	'desktop/restic',
-	`${process.platform}-${process.arch}`,
-	process.platform === 'win32' ? 'restic.exe' : 'restic'
-);
-const mitRestic = existsSync(programm);
 
 async function aufbau() {
 	const db = oeffneDatenbank(':memory:');
@@ -53,7 +50,7 @@ async function aufbau() {
 describe('Schnappschuss', () => {
 	it('enthält geprüfte Datenbank, Ablage als Generation und Manifest', async () => {
 		const { db, basis, firmaId } = await aufbau();
-		const { ordner, manifest } = erstelleSchnappschuss(db, basis, firmaId);
+		const { ordner, manifest, kennzahlen } = erstelleSchnappschuss(db, basis, firmaId);
 		expect(ordner).toBe(join(basis, STAND_ORDNER));
 		expect(manifest).toMatchObject({ format: 'rechenschaft-sicherung', version: 1, fehlend: [] });
 		expect(manifest.schemaStand).toBeGreaterThan(20);
@@ -62,7 +59,9 @@ describe('Schnappschuss', () => {
 		expect(JSON.parse(readFileSync(join(ordner, 'manifest.json'), 'utf8')).generation).toBe(
 			manifest.generation
 		);
-		expect(manifest.kennzahlen).toBeTruthy();
+		expect(leseKennzahlen(ordner, manifest, null)).toEqual(
+			JSON.parse(JSON.stringify(kennzahlen)) as unknown
+		);
 	});
 
 	it('mit Datenschlüssel: Kopie verschlüsselt, mit Schlüssel prüfbar, Prüfwert im Manifest', async () => {
@@ -87,6 +86,13 @@ describe('Schnappschuss', () => {
 		expect(istKlartext(kopie)).toBe(false);
 		expect(readFileSync(kopie).includes('Beispiel GmbH Verschlüsselt')).toBe(false);
 		expect(manifest.datenbank.verschluesselt).toBe(true);
+		// Geschäftszahlen stehen nirgends im Klartext, mit dem Schlüssel sind sie lesbar
+		for (const datei of ['manifest.json', 'kennzahlen.bin'])
+			expect(readFileSync(join(ordner, datei)).toString('latin1')).not.toMatch(
+				/offenePostenCent|datevCent/
+			);
+		expect(leseKennzahlen(ordner, manifest, schluessel).offenePostenCent).toBe(0);
+		expect(() => leseKennzahlen(ordner, manifest, 'c'.repeat(64))).toThrow();
 		expect(manifest.schluesselPruefwert).toBe(schluesselPruefwert(schluessel));
 		expect(manifest.schluesselPruefwert).not.toBe(schluesselPruefwert('c'.repeat(64)));
 		const k = oeffneKopie(db, kopie, schluessel);
@@ -120,9 +126,7 @@ describe.skipIf(!mitRestic)('Sicherung mit restic (Ordnerziel)', { timeout: 180_
 		process.env.RECHENSCHAFT_RESTIC = programm;
 		({ db, basis, firmaId } = await aufbau());
 		ziel = mkdtempSync(join(tmpdir(), 'rs-ziel-'));
-		db.insert(sicherungsZiele)
-			.values({ art: 'ordner', name: 'Test', adresse: join(ziel, 'archiv') })
-			.run();
+		await archivZiel(db, basis, 'Test', join(ziel, 'archiv'));
 	});
 	afterAll(() => {
 		process.env.RECHENSCHAFT_RESTIC = vorher;
@@ -202,10 +206,11 @@ describe.skipIf(!mitRestic)('Sicherung mit restic (Ordnerziel)', { timeout: 180_
 			neueste.id
 		);
 		expect(p.fehler).toEqual([]);
-		expect(existsSync(join(basis, 'wiederherstellung.json'))).toBe(true);
+		// Die Marke zum Eintauschen setzt erst die Hülle, wenn der Schlüssel abgelegt ist
+		expect(existsSync(join(basis, 'wiederherstellung.json'))).toBe(false);
 		expect(existsSync(join(basis, 'wiederherstellung-stand', 'rechenschaft.db'))).toBe(true);
-		rmSync(join(basis, 'wiederherstellung.json'));
-		rmSync(join(basis, 'wiederherstellung-stand'), { recursive: true });
+		raeumeSicherungsResteAuf(basis);
+		expect(existsSync(join(basis, 'wiederherstellung-stand'))).toBe(false);
 	});
 
 	it('ein Ziel mit fremdem Archiv bleibt unberührt und meldet den Fehler', async () => {
@@ -219,6 +224,25 @@ describe.skipIf(!mitRestic)('Sicherung mit restic (Ordnerziel)', { timeout: 180_
 		});
 		expect(e.ziele.find((z) => z.name === 'Test')?.ok).toBe(true);
 		rmSync(fremd, { recursive: true, force: true });
+	});
+
+	it('verschwundenes Archiv: Fehler statt eines neuen, leeren Archivs; danach geht es weiter', async () => {
+		const archiv = join(ziel, 'archiv');
+		const z = db.select().from(sicherungsZiele).where(eq(sicherungsZiele.name, 'Test')).get()!;
+		renameSync(archiv, `${archiv}-weg`);
+		const e = await sichere(db, basis, firmaId, [z.id]);
+		expect(e.ziele).toEqual([
+			expect.objectContaining({ ok: false, meldung: expect.stringMatching(/nicht am Ziel/) })
+		]);
+		const probe = await pruefeZiel(db, basis, z.id);
+		expect(probe).toMatchObject({ ok: false, meldung: expect.stringMatching(/nicht am Ziel/) });
+		// Nicht angeschlossen heißt nicht kaputt: kein Fehlschlag der Probe
+		expect(
+			db.select().from(sicherungsZiele).where(eq(sicherungsZiele.id, z.id)).get()!.probeFehler
+		).toBeNull();
+		expect(existsSync(archiv)).toBe(false);
+		renameSync(`${archiv}-weg`, archiv);
+		expect((await sichere(db, basis, firmaId, [z.id])).ziele[0].ok).toBe(true);
 	});
 });
 

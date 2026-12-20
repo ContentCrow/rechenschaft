@@ -6,6 +6,7 @@
 		platzhalter = '',
 		klasse = '',
 		eingabeName,
+		beschriftung,
 		beiAuswahl,
 		beiEingabe
 	}: {
@@ -14,13 +15,16 @@
 		platzhalter?: string;
 		klasse?: string;
 		eingabeName?: string;
+		/** Name des Feldes für Vorleseprogramme, wenn kein <label> es umschließt */
+		beschriftung?: string;
 		beiAuswahl: (o: T) => void;
 		beiEingabe?: (text: string) => void;
 	} = $props();
 
 	let offen = $state(false);
 	let aktiv = $state(0);
-	const id = `auswahl-${Math.random().toString(36).slice(2, 8)}`;
+	const uid = $props.id();
+	const id = `auswahl-${uid}`;
 	const treffer = $derived(
 		optionen
 			.filter(
@@ -55,10 +59,13 @@
 		name={eingabeName}
 		bind:value={wert}
 		placeholder={platzhalter}
+		aria-label={beschriftung}
 		autocomplete="off"
 		role="combobox"
 		aria-expanded={offen && treffer.length > 0}
-		aria-controls={id}
+		aria-autocomplete="list"
+		aria-controls={offen && treffer.length ? id : undefined}
+		aria-activedescendant={offen && treffer[aktiv] ? `${id}-${treffer[aktiv].id}` : undefined}
 		class={klasse}
 		onfocus={() => {
 			offen = true;
@@ -79,7 +86,7 @@
 			class="absolute z-20 mt-1 max-h-72 w-full min-w-72 overflow-auto rounded-md border border-stone-200 bg-white py-1 text-sm shadow-lg"
 		>
 			{#each treffer as o, i (o.id)}
-				<li role="option" aria-selected={i === aktiv}>
+				<li role="option" id="{id}-{o.id}" aria-selected={i === aktiv}>
 					<button
 						type="button"
 						tabindex="-1"

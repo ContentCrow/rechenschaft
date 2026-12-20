@@ -6,7 +6,8 @@ import {
 	parseBetragCent,
 	parseMengeZt,
 	positionGesamtCent,
-	rechnungsSummen
+	rechnungsSummen,
+	verteile
 } from './geld';
 
 describe('parseBetragCent', () => {
@@ -80,4 +81,16 @@ describe('Netto/Brutto', () => {
 
 it('formatiert Euro deutsch', () => {
 	expect(formatEuro(200000).replace(/\s/g, ' ')).toBe('2.000,00 €');
+});
+
+describe('verteile', () => {
+	it('verliert keinen Cent, auch bei krummen und negativen Beträgen', () => {
+		for (const betrag of [1, 2, 3333, -3333, 100001])
+			for (const gewichte of [[1], [1, 1, 1], [11900, 5350], [0, 5], [7, 0, 13]]) {
+				const teile = verteile(betrag, gewichte);
+				expect(teile.reduce((s, t) => s + t, 0)).toBe(betrag);
+				gewichte.forEach((g, i) => g === 0 && expect(Math.abs(teile[i])).toBe(0));
+			}
+		expect(verteile(500, [0, 0])).toEqual([500, 0]);
+	});
 });

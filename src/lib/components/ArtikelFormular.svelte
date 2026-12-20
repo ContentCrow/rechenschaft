@@ -116,8 +116,11 @@
 	<section class="grid gap-4 border-t border-stone-200 pt-6 md:grid-cols-[10rem_1fr]">
 		<h2 class="ueberschrift-abschnitt">Anmerkungen</h2>
 		<div class="space-y-2">
-			<textarea name="anmerkung" rows="2" class="w-full rounded-md border-stone-300"
-				>{v('anmerkung')}</textarea
+			<textarea
+				name="anmerkung"
+				rows="2"
+				aria-label="Anmerkungen"
+				class="w-full rounded-md border-stone-300">{v('anmerkung')}</textarea
 			>
 			<label class="flex items-center gap-2 text-sm text-stone-600"
 				><input

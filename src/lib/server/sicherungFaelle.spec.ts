@@ -1,95 +1,38 @@
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
-import Cipher from 'better-sqlite3-multiple-ciphers';
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { oeffneDatenbank, type DB } from './db/oeffnen';
-import { sicherungEinstellungen, sicherungsZiele } from './db/schema';
-import { richteEin } from './einrichtung';
-import { legeDemoNutzerAn } from './demodaten';
+import { sicherungsZiele } from './db/schema';
 import { entferneBeleg } from './belege';
-import { entferneAusAblage, leseDatei, speichereDatei } from './dateien';
-import { setzeDatenschluesselFuerTests } from './dateiKrypto';
-import { leseZip } from './zipLesen';
+import { entferneAusAblage } from './dateien';
 import { fehlerArt, restic, type ResticZiel } from './resticAufruf';
 import {
-	einstellungen,
 	faelligeZiele,
-	letzteLaeufe,
 	protokolliereLauf,
 	sichere,
+	sicherungLaeuft,
 	sicherungsAmpel,
 	sicherungVorBeendenNoetig
 } from './sicherung';
-import { erstelleSchnappschuss, STAND_ORDNER } from './schnappschuss';
-import {
-	bereiteWiederherstellungVor,
-	faelligeProbe,
-	listeGenerationen,
-	pruefeStand,
-	pruefeZiel
-} from './wiederherstellung';
-import { bestaetigeNotfallblatt, notfallblattAktuell } from './notfallblatt';
+import { erstelleSchnappschuss } from './schnappschuss';
+import { faelligeProbe, pruefeStand } from './wiederherstellung';
+
+import { aufbau, beleg, ordnerZiel } from './sicherung.testhilfe';
 
 /**
  * Fehlerfälle der Datensicherung (Plan S4, Prüfberichte 23.11.2026): restic-Exitcodes, Abbruch,
  * voller Datenträger, ausstehende Sicherung, Schlüsseltausch und gelöschte Belege.
  */
 
-const programm = resolve(
-	'desktop/restic',
-	`${process.platform}-${process.arch}`,
-	process.platform === 'win32' ? 'restic.exe' : 'restic'
-);
-const mitRestic = existsSync(programm);
-const g = globalThis as { __rechenschaftDbSchluessel?: string };
 const resticVorher = process.env.RECHENSCHAFT_RESTIC;
 
 afterEach(() => {
 	if (resticVorher === undefined) delete process.env.RECHENSCHAFT_RESTIC;
 	else process.env.RECHENSCHAFT_RESTIC = resticVorher;
 });
-
-const einrichtung = {
-	firmenname: 'Beispiel GmbH',
-	inhaberVorname: 'Erika',
-	inhaberNachname: 'Muster',
-	email: 'erika@example.org',
-	passwort: 'x'.repeat(12),
-	naechsteRechnungsnummer: 1,
-	naechsteKundennummer: 10001,
-	kleinunternehmerSeit: '2023-01-01'
-};
-
-async function aufbau(schluessel?: string) {
-	const basis = mkdtempSync(join(tmpdir(), 'rs-faelle-'));
-	const db = schluessel
-		? oeffneDatenbank(join(basis, 'rechenschaft.db'), 'drizzle', { schluessel, treiber: Cipher })
-		: oeffneDatenbank(':memory:');
-	await richteEin(db, einrichtung);
-	const { firmaId } = await legeDemoNutzerAn(db, basis, {
-		name: 'Demo Nutzer',
-		email: 'demo@example.org',
-		passwort: 'demo-passwort-123'
-	});
-	return { db, basis, firmaId };
-}
-
-const beleg = (db: DB, basis: string, firmaId: number, text: string) =>
-	speichereDatei(db, basis, {
-		firmaId,
-		besitzerTyp: 'ausgabe',
-		besitzerId: 1,
-		art: 'beleg',
-		inhalt: Buffer.from(`%PDF-1.4 ${text}`),
-		name: `${text}.pdf`,
-		mime: 'application/pdf'
-	});
-
-const ordnerZiel = (db: DB, name: string, adresse: string) =>
-	db.insert(sicherungsZiele).values({ art: 'ordner', name, adresse }).returning().get();
 
 // ------------------------------------------------------------------ restic-Exitcodes
 
@@ -236,15 +179,9 @@ describe('ausstehende Sicherung und Ampel', () => {
 	}
 	const setze = (db: DB, id: number, werte: Partial<typeof sicherungsZiele.$inferInsert>) =>
 		db.update(sicherungsZiele).set(werte).where(eq(sicherungsZiele.id, id)).run();
-	const lauf = (
-		db: DB,
-		zielId: number,
-		ok: boolean,
-		vorMs: number,
-		art: 'sicherung' | 'probe' = 'sicherung'
-	) =>
+	const lauf = (db: DB, zielId: number, ok: boolean, vorMs: number) =>
 		protokolliereLauf(db, {
-			art,
+			art: 'sicherung',
 			zielId,
 			generation: null,
 			beginn: new Date(jetzt - vorMs),
@@ -285,6 +222,11 @@ describe('ausstehende Sicherung und Ampel', () => {
 		expect(sicherungVorBeendenNoetig(db, jetzt)).toBe(true);
 		setze(db, b.id, { aktiv: false });
 		expect(sicherungVorBeendenNoetig(db, jetzt)).toBe(false);
+		// Eben gescheitert: erneut versuchen, auch wenn die letzte gute Sicherung noch jung ist
+		lauf(db, a.id, false, 5 * 60_000);
+		expect(sicherungVorBeendenNoetig(db, jetzt)).toBe(true);
+		lauf(db, a.id, true, 60_000);
+		expect(sicherungVorBeendenNoetig(db, jetzt)).toBe(false);
 	});
 
 	it('Ampel: rot ohne Ziel oder ohne Sicherung, gelb bei Fehler, Alter oder fehlender Probe, sonst grün', () => {
@@ -294,17 +236,32 @@ describe('ausstehende Sicherung und Ampel', () => {
 		setze(db, a.id, { letzteSicherungAm: new Date(jetzt - STUNDE) });
 		expect(sicherungsAmpel(db, jetzt)).toMatchObject({
 			farbe: 'rot',
-			text: expect.stringMatching(/nicht in alle Ziele/)
+			text: expect.stringMatching(/„B“: Noch nie gesichert/)
 		});
 		setze(db, b.id, { letzteSicherungAm: new Date(jetzt - 2 * STUNDE) });
 		expect(sicherungsAmpel(db, jetzt)).toMatchObject({
 			farbe: 'gelb',
 			text: expect.stringMatching(/Noch keine Wiederherstellungsprobe/)
 		});
-		lauf(db, a.id, true, 50 * TAG, 'probe');
-		expect(sicherungsAmpel(db, jetzt).text).toMatch(/überfällig/);
-		lauf(db, a.id, true, 5 * TAG, 'probe');
+		// Jedes aktive Ziel braucht seine eigene Probe – die von A sagt nichts über B
+		setze(db, a.id, { letzteProbeAm: new Date(jetzt - 5 * TAG) });
+		expect(sicherungsAmpel(db, jetzt)).toMatchObject({
+			farbe: 'gelb',
+			text: expect.stringMatching(/„B“: Noch keine Wiederherstellungsprobe/)
+		});
+		setze(db, b.id, { letzteProbeAm: new Date(jetzt - 50 * TAG) });
+		expect(sicherungsAmpel(db, jetzt).text).toMatch(/„B“.*überfällig/);
+		setze(db, b.id, { letzteProbeAm: new Date(jetzt - 5 * TAG) });
 		expect(sicherungsAmpel(db, jetzt).farbe).toBe('gruen');
+		// Nicht bestandene Probe: rot, auch wenn eine ältere bestanden wurde
+		setze(db, b.id, { probeFehler: 'Prüfsumme weicht ab' });
+		expect(sicherungsAmpel(db, jetzt)).toMatchObject({
+			farbe: 'rot',
+			text: expect.stringMatching(/„B“.*probe ist fehlgeschlagen/)
+		});
+		setze(db, b.id, { aktiv: false });
+		expect(sicherungsAmpel(db, jetzt).farbe).toBe('gruen');
+		setze(db, b.id, { aktiv: true, probeFehler: null });
 		expect(sicherungsAmpel(db, jetzt + 40 * STUNDE)).toMatchObject({
 			farbe: 'gelb',
 			text: expect.stringMatching(/Stunden/)
@@ -334,6 +291,23 @@ describe('ausstehende Sicherung und Ampel', () => {
 		expect(faelligeProbe(db, jetzt)).toBeNull();
 	});
 
+	it('gescheiterte Probe: erst nach einem Tag erneut, und andere Ziele kommen vorher dran', () => {
+		const { db, a, b } = mitZielen();
+		for (const z of [a, b]) setze(db, z.id, { letzteSicherungAm: new Date(jetzt) });
+		const scheitert = (id: number, zeit: number) =>
+			setze(db, id, { letzterProbeVersuchAm: new Date(zeit), probeFehler: 'defekt' });
+		expect(faelligeProbe(db, jetzt)?.name).toBe('A');
+		scheitert(a.id, jetzt);
+		expect(faelligeProbe(db, jetzt + 15 * 60_000)?.name).toBe('B');
+		scheitert(b.id, jetzt + 15 * 60_000);
+		expect(faelligeProbe(db, jetzt + 30 * 60_000)).toBeNull();
+		expect(faelligeProbe(db, jetzt + 25 * STUNDE)?.name).toBe('A');
+		// Früher bestanden, zuletzt durchgefallen: nicht erst in 30 Tagen wieder prüfen
+		setze(db, a.id, { aktiv: false });
+		setze(db, b.id, { letzteProbeAm: new Date(jetzt - 2 * TAG) });
+		expect(faelligeProbe(db, jetzt + 25 * STUNDE)?.name).toBe('B');
+	});
+
 	it('ohne Sicherungsprogramm: jedes Ziel meldet es, nie zwei Läufe gleichzeitig', async () => {
 		delete process.env.RECHENSCHAFT_RESTIC;
 		const { db } = mitZielen();
@@ -342,6 +316,19 @@ describe('ausstehende Sicherung und Ampel', () => {
 		const e = await erster;
 		expect(e.ziele).toHaveLength(2);
 		expect(e.ziele.every((z) => !z.ok && /Sicherungsprogramm fehlt/.test(z.meldung))).toBe(true);
+	});
+
+	it('während ein Lauf für A läuft, geht ein Auftrag für B oder alle nicht verloren', async () => {
+		delete process.env.RECHENSCHAFT_RESTIC;
+		const { db, a, b } = mitZielen();
+		const nurA = sichere(db, tmpdir(), 1, [a.id]);
+		const nurB = sichere(db, tmpdir(), 1, [b.id]);
+		const alle = sichere(db, tmpdir(), 1);
+		expect(sicherungLaeuft()).toBe(true);
+		expect((await nurA).ziele.map((z) => z.name)).toEqual(['A']);
+		expect((await nurB).ziele.map((z) => z.name)).toEqual(['B']);
+		expect((await alle).ziele.map((z) => z.name)).toEqual(['A', 'B']);
+		expect(sicherungLaeuft()).toBe(false);
 	});
 });
 
@@ -369,247 +356,5 @@ describe('gelöschte Belege im Schnappschuss', () => {
 		expect(manifest.warnungen).toEqual([expect.stringMatching(/1 Datei\(en\) fehlen/)]);
 		expect(pruefeStand(db, ordner, null).fehler).toEqual([]);
 		rmSync(ordner, { recursive: true });
-	});
-});
-
-// ------------------------------------------------------------------ mit restic (Ordnerziel)
-
-const sperren = (ziel: string) => readdirSync(join(ziel, 'locks'));
-
-describe.skipIf(!mitRestic)('Fehlerfälle mit restic', { timeout: 300_000 }, () => {
-	beforeEach(() => {
-		process.env.RECHENSCHAFT_RESTIC = programm;
-	});
-	afterAll(() => {
-		delete g.__rechenschaftDbSchluessel;
-		setzeDatenschluesselFuerTests(null);
-	});
-
-	it('Abbruch mitten im Lauf: kein halber Stand, veraltete Sperre wird beim nächsten Lauf gelöst', async () => {
-		const { db, basis, firmaId } = await aufbau();
-		const archiv = join(mkdtempSync(join(tmpdir(), 'rs-abbruch-')), 'archiv');
-		const z = ordnerZiel(db, 'Abbruch', archiv);
-		expect((await sichere(db, basis, firmaId)).ziele[0].ok).toBe(true);
-		const { passwort } = einstellungen(db);
-		const rz: ResticZiel = { art: 'ordner', adresse: archiv };
-
-		// Lauf, der erst abbricht, wenn restic seine Sperre angelegt hat (wie ein Absturz mittendrin)
-		async function* bisZurSperre() {
-			yield randomBytes(1024 * 1024);
-			// Unter Last legt restic die Sperre später an: bis zu 60 s warten
-			for (let i = 0; i < 1200 && sperren(archiv).length === 0; i++)
-				await new Promise((r) => setTimeout(r, 50));
-			throw new Error('Abbruch (Test)');
-		}
-		await expect(
-			restic(rz, passwort, ['backup', '--stdin', '--stdin-filename', 'x.zip', '--tag', 'abbruch'], {
-				eingabe: bisZurSperre()
-			})
-		).rejects.toThrow(/Abbruch \(Test\)/);
-		// Sperre des abgebrochenen Laufs liegt noch
-		expect(sperren(archiv).length, 'restic hat keine Sperre angelegt').toBeGreaterThan(0);
-		const abgebrochen = JSON.parse(
-			(await restic(rz, passwort, ['snapshots', '--json', '--tag', 'abbruch'])).stdout
-		);
-		expect(abgebrochen).toEqual([]);
-
-		// Nächster Lauf mit Aufräumen (braucht eine exklusive Sperre): klappt ohne Hinweis
-		db.update(sicherungsZiele)
-			.set({ letztesAufraeumenAm: null })
-			.where(eq(sicherungsZiele.id, z.id))
-			.run();
-		const e = await sichere(db, basis, firmaId);
-		expect(e.ziele[0]).toMatchObject({
-			ok: true,
-			meldung: expect.not.stringMatching(/nicht entfernt/)
-		});
-		expect(sperren(archiv)).toEqual([]);
-		await restic(rz, passwort, ['check']);
-		expect(existsSync(join(basis, STAND_ORDNER))).toBe(false);
-	});
-
-	it('Schnappschuss scheitert (z. B. Datenträger voll): Lauf als Fehler, Stand aufgeräumt, Alter bleibt', async () => {
-		const { db, basis, firmaId } = await aufbau();
-		const archiv = join(mkdtempSync(join(tmpdir(), 'rs-voll-')), 'archiv');
-		const z = ordnerZiel(db, 'Voll', archiv);
-		// Klartext-Datenbank, aber ein Datenschlüssel ist gesetzt: Die Kopie wäre unverschlüsselt,
-		// also bricht der Schnappschuss ab – derselbe Weg wie ein Schreibfehler bei VACUUM INTO.
-		g.__rechenschaftDbSchluessel = 'd'.repeat(64);
-		try {
-			const e = await sichere(db, basis, firmaId);
-			expect(e.ziele[0]).toMatchObject({
-				ok: false,
-				meldung: expect.stringMatching(/Schnappschuss fehlgeschlagen/)
-			});
-		} finally {
-			delete g.__rechenschaftDbSchluessel;
-		}
-		expect(existsSync(join(basis, STAND_ORDNER))).toBe(false);
-		expect(existsSync(archiv)).toBe(false); // nichts ans Ziel geschrieben
-		const nachher = db.select().from(sicherungsZiele).where(eq(sicherungsZiele.id, z.id)).get()!;
-		expect(nachher.letzteSicherungAm).toBeNull();
-		expect(letzteLaeufe(db, z.id, 1)[0]).toMatchObject({ ok: false, art: 'sicherung' });
-	});
-
-	it('gelöschte Belege: ältere Generation stellt sie wieder her, die neue enthält sie nicht', async () => {
-		const { db, basis, firmaId } = await aufbau();
-		const archiv = join(mkdtempSync(join(tmpdir(), 'rs-geloescht-')), 'archiv');
-		ordnerZiel(db, 'Geloescht', archiv);
-		const d = beleg(db, basis, firmaId, 'Beleg-spaeter-geloescht');
-		const pfad = d.pfad.split('\\').join('/');
-		expect((await sichere(db, basis, firmaId)).ziele[0].ok).toBe(true);
-		entferneBeleg(db, basis, firmaId, 'ausgabe', 1, d.id, null);
-		expect((await sichere(db, basis, firmaId)).ziele[0].ok).toBe(true);
-
-		const { passwort } = einstellungen(db);
-		const rz: ResticZiel = { art: 'ordner', adresse: archiv };
-		const [neu, alt] = await listeGenerationen(basis, rz, passwort);
-		const p = await bereiteWiederherstellungVor(db, basis, rz, passwort, 'a'.repeat(64), alt.id);
-		expect(p.manifest.dateien.map((x) => x.pfad)).toContain(pfad);
-		expect(readFileSync(join(basis, 'wiederherstellung-stand', pfad)).toString()).toBe(
-			'%PDF-1.4 Beleg-spaeter-geloescht'
-		);
-		const q = await bereiteWiederherstellungVor(db, basis, rz, passwort, 'a'.repeat(64), neu.id);
-		expect(q.manifest.dateien.map((x) => x.pfad)).not.toContain(pfad);
-		rmSync(join(basis, 'wiederherstellung.json'));
-		rmSync(join(basis, 'wiederherstellung-stand'), { recursive: true });
-	});
-
-	it('außerhalb gelöschte Datei: Sicherung läuft mit Warnung, Ampel gelb, Probe nennt den Mangel', async () => {
-		const { db, basis, firmaId } = await aufbau();
-		const archiv = join(mkdtempSync(join(tmpdir(), 'rs-fehlt-')), 'archiv');
-		const z = ordnerZiel(db, 'Fehlt', archiv);
-		const d = beleg(db, basis, firmaId, 'Beleg-verschwunden');
-		entferneAusAblage(basis, d.pfad);
-		const e = await sichere(db, basis, firmaId);
-		expect(e.warnungen).toEqual([expect.stringMatching(/1 Datei\(en\) fehlen/)]);
-		expect(e.ziele[0]).toMatchObject({ ok: true, meldung: expect.stringMatching(/fehlen/) });
-		const nachher = db.select().from(sicherungsZiele).where(eq(sicherungsZiele.id, z.id)).get()!;
-		expect(nachher.letzteSicherungAm).not.toBeNull();
-		expect(nachher.letzterFehler).toMatch(/fehlen/);
-		expect(sicherungsAmpel(db).farbe).toBe('gelb');
-		// Der Export ist trotzdem da und nennt die fehlende Datei
-		const { passwort } = einstellungen(db);
-		const zipPfad = join(basis, 'export-aus-sicherung.zip');
-		await restic({ art: 'ordner', adresse: archiv }, passwort, [
-			'dump',
-			'--tag',
-			'export',
-			'--target',
-			zipPfad,
-			'latest',
-			'/Rechenschaft_Export.zip'
-		]);
-		const eintraege = leseZip(readFileSync(zipPfad));
-		const manifest = JSON.parse(
-			eintraege
-				.find((x) => x.name === 'manifest.json')!
-				.inhalt()
-				.toString('utf8')
-		) as { dateien: number; warnungen: string[]; hashes: Record<string, string> };
-		expect(manifest.warnungen).toEqual([expect.stringMatching(/fehlt in der Ablage/)]);
-		expect(manifest.dateien).toBe(Object.keys(manifest.hashes).length);
-		expect(() => leseDatei(db, basis, d.id)).toThrow();
-		// Probe: Der gesicherte Rest ist in Ordnung, der Mangel wird genannt
-		expect(await pruefeZiel(db, basis, z.id)).toMatchObject({
-			ok: true,
-			meldung: expect.stringMatching(/1 Datei\(en\) fehlten schon beim Sichern/)
-		});
-		// Ist die Ablage wieder vollständig (hier: Datensatz entfernt), wird die Ampel wieder ruhig
-		entferneBeleg(db, basis, firmaId, 'ausgabe', 1, d.id, null);
-		expect((await sichere(db, basis, firmaId)).ziele[0].ok).toBe(true);
-		expect(
-			db.select().from(sicherungsZiele).where(eq(sicherungsZiele.id, z.id)).get()!.letzterFehler
-		).toBeNull();
-	});
-
-	it('Probe prüft den Export derselben Generation', async () => {
-		const { db, basis, firmaId } = await aufbau();
-		const archiv = join(mkdtempSync(join(tmpdir(), 'rs-halb-')), 'archiv');
-		const z = ordnerZiel(db, 'Halb', archiv);
-		expect((await sichere(db, basis, firmaId)).ziele[0].ok).toBe(true);
-		expect((await pruefeZiel(db, basis, z.id)).ok).toBe(true);
-		// Neuer Datenstand ohne Export (z. B. Abbruch zwischen den beiden Teilen)
-		const { passwort } = einstellungen(db);
-		const { ordner, manifest } = erstelleSchnappschuss(db, basis, firmaId);
-		await restic(
-			{ art: 'ordner', adresse: archiv },
-			passwort,
-			[
-				'backup',
-				'.',
-				'--host',
-				'rechenschaft',
-				'--tag',
-				'rechenschaft',
-				'--tag',
-				`gen:${manifest.generation}`,
-				'--tag',
-				'daten'
-			],
-			{ cwd: ordner }
-		);
-		rmSync(ordner, { recursive: true });
-		const r = await pruefeZiel(db, basis, z.id);
-		expect(r).toMatchObject({
-			ok: false,
-			meldung: expect.stringMatching(/Export in offenen Formaten fehlt/)
-		});
-	});
-
-	it('Schlüsseltausch: jede Generation öffnet nur mit ihrem Schlüssel, das Notfallblatt muss neu bestätigt werden', async () => {
-		const ka = randomBytes(32).toString('hex');
-		const kb = randomBytes(32).toString('hex');
-		const archiv = join(mkdtempSync(join(tmpdir(), 'rs-tausch-')), 'archiv');
-
-		// Bestand A mit Schlüssel A, im Schlüsselbund-Modus
-		g.__rechenschaftDbSchluessel = ka;
-		setzeDatenschluesselFuerTests(ka);
-		const a = await aufbau(ka);
-		ordnerZiel(a.db, 'Tausch', archiv);
-		bestaetigeNotfallblatt(a.db);
-		expect((await sichere(a.db, a.basis, a.firmaId)).ziele[0].ok).toBe(true);
-		// Wechsel auf Anwendungspasswort: Die Passwortdatei kommt in die Sicherung, der Schlüssel bleibt
-		writeFileSync(join(a.basis, 'passwort.json'), JSON.stringify({ test: true }));
-		expect((await sichere(a.db, a.basis, a.firmaId)).ziele[0].ok).toBe(true);
-		expect(notfallblattAktuell(a.db)).toBe(true);
-		const { passwort } = einstellungen(a.db);
-
-		// Neuer Datenschlüssel B (z. B. neu angelegter Bestand), gleiches Archiv und Passwort
-		g.__rechenschaftDbSchluessel = kb;
-		setzeDatenschluesselFuerTests(kb);
-		expect(notfallblattAktuell(a.db)).toBe(false); // gedrucktes Blatt passt nicht mehr
-		const b = await aufbau(kb);
-		einstellungen(b.db); // legt die Zeile an, die dann das Passwort von A bekommt
-		b.db
-			.update(sicherungEinstellungen)
-			.set({ passwort })
-			.where(eq(sicherungEinstellungen.id, 1))
-			.run();
-		const zb = ordnerZiel(b.db, 'Tausch', archiv);
-		expect((await sichere(b.db, b.basis, b.firmaId)).ziele[0]).toMatchObject({ ok: true });
-
-		const rz: ResticZiel = { art: 'ordner', adresse: archiv };
-		const [genB, genA2, genA1] = await listeGenerationen(b.basis, rz, passwort);
-		const ziel = mkdtempSync(join(tmpdir(), 'rs-tausch-neu-'));
-		// Frischer Rechner: noch kein Bestand, aber derselbe Treiber wie die App (SQLite mit Verschlüsselung)
-		const leer = oeffneDatenbank(':memory:', 'drizzle', { treiber: Cipher });
-		const versuch = (s: string, id: string) =>
-			bereiteWiederherstellungVor(leer, ziel, rz, passwort, s, id).finally(() => {
-				rmSync(join(ziel, 'wiederherstellung.json'), { force: true });
-				rmSync(join(ziel, 'wiederherstellung-stand'), { recursive: true, force: true });
-			});
-		await expect(versuch(kb, genA1.id)).rejects.toThrow(/schlüssel passt nicht/i);
-		await expect(versuch(ka, genB.id)).rejects.toThrow(/schlüssel passt nicht/i);
-		expect((await versuch(ka, genA1.id)).fehler).toEqual([]);
-		expect((await versuch(kb, genB.id)).fehler).toEqual([]);
-		// Passwortdatei aus der Sicherung wird nicht übernommen (Schlüssel kommt in den neuen Schlüsselbund)
-		await bereiteWiederherstellungVor(leer, ziel, rz, passwort, ka, genA2.id);
-		expect(existsSync(join(ziel, 'wiederherstellung-stand', 'passwort.json'))).toBe(false);
-		expect(existsSync(join(ziel, 'wiederherstellung-stand', 'rechenschaft.db'))).toBe(true);
-		// Probe mit dem aktuellen Schlüssel prüft den neuesten Stand (B)
-		expect((await pruefeZiel(b.db, b.basis, zb.id)).ok).toBe(true);
-		a.db.$client.close();
-		b.db.$client.close();
 	});
 });

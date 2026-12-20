@@ -41,6 +41,7 @@ die Spalte `datei` in `daten/dateien.csv`, nicht der Name.
 | `app` | Version der App, die exportiert hat |
 | `schemaStand` | Zeitstempel der letzten eingespielten Datenbank-Migration |
 | `erstelltAm` | Zeitpunkt des Exports (ISO 8601, UTC) |
+| `generation` | nur im Export einer Datensicherung: Kennung des zugehörigen Datenstands |
 | `tabellen` | Zeilen je Tabelle |
 | `dateien` | Zahl der Dateien im Export |
 | `hashes` | ab v2: SHA-256 je Datei (Pfad im Export → Prüfsumme des Inhalts) |
@@ -55,6 +56,7 @@ Nach einem Import berechnet Rechenschaft dieselben Werte neu und vergleicht sie 
 
 | Kennzahl | Inhalt |
 | --- | --- |
+| `rechenstand` | Stand der Berechnung von EÜR und DATEV (fehlt bei 1). Weicht er von dem der einlesenden App ab, entfallen die Vergleiche unter `jahre` |
 | `zeilen` | Zeilen je Tabelle |
 | `dateien` | Zahl der Dateien und SHA-256 über die sortierten Prüfsummen aller Dateien |
 | `offenePostenCent` | Summe der offenen Beträge abgeschlossener Rechnungen in Cent |
@@ -415,6 +417,7 @@ Auswahl: `rechnung_id IN (SELECT id FROM rechnungen WHERE firma_id = Firma)`
 | betrag_cent | INTEGER | ja |  |
 | notiz | TEXT | ja |  |
 | erstellt_am | INTEGER | ja |  |
+| vorgang | TEXT |  |  |
 
 ### angebote
 

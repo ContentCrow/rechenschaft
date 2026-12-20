@@ -5,6 +5,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import GlobaleSuche from '#lib/components/GlobaleSuche.svelte';
 	import Glocke from '#lib/components/Glocke.svelte';
+	import UpdateFrage from '#lib/components/UpdateFrage.svelte';
 	import Bestaetigung from '#lib/components/Bestaetigung.svelte';
 	import { onMount } from 'svelte';
 	import { invalidate } from '$app/navigation';
@@ -288,6 +289,7 @@
 			</div>
 		</nav>
 		<div class="min-w-0 flex-1">
+			<UpdateFrage />
 			{@render children()}
 		</div>
 		<GlobaleSuche bind:this={suche} {schmal} />

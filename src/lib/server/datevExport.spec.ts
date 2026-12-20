@@ -1,11 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { eq } from 'drizzle-orm';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { oeffneDatenbank } from './db/oeffnen';
 import { richteEin } from './einrichtung';
-import { ausgaben, finanzierungen, kunden, rechnungen, zahlungen } from './db/schema';
-import { datevBuchungen, speichereDatevEinstellungen, datevExport } from './datevExport';
+import {
+	anlagen,
+	ausgaben,
+	dateien,
+	finanzierungen,
+	firmen,
+	kunden,
+	positionen,
+	rechnungen,
+	steuerstatus,
+	zahlungen
+} from './db/schema';
+import { speichereDatei } from './dateien';
+import { leseZip } from './zipLesen';
+import {
+	datevBuchungen,
+	speichereDatevEinstellungen,
+	datevExport,
+	datevPruefblatt
+} from './datevExport';
 import {
 	alsCp1252,
 	belegfeld,
@@ -218,5 +237,177 @@ describe('DATEV-Export', () => {
 			expect(f[13].length).toBeLessThanOrEqual(62); // Buchungstext max. 60 + Anführungszeichen
 			expect(z).not.toMatch(/[\t\n]/);
 		}
+	});
+});
+
+/** Regelbesteuerte Firma mit Beleg-Ablage für die Fälle rund um Jahreswechsel und Steuersätze */
+async function regelbesteuert() {
+	const db = await aufbau();
+	const basis = mkdtempSync(join(tmpdir(), 'rs-dv-'));
+	for (const t of [zahlungen, rechnungen, ausgaben, finanzierungen]) db.delete(t).run();
+	db.update(steuerstatus).set({ art: 'regelbesteuert', versteuerung: 'ist' }).run();
+	db.update(firmen)
+		.set({ datev: { berater: '1001', mandant: '1', skr: '03' } })
+		.run();
+	const kundeId = db.select().from(kunden).get()!.id;
+	const pdf = (typ: 'rechnung' | 'anlage', id: number) =>
+		speichereDatei(db, basis, {
+			firmaId: 1,
+			besitzerTyp: typ,
+			besitzerId: id,
+			art: typ === 'rechnung' ? 'rechnung_pdf' : 'beleg',
+			inhalt: Buffer.from(`%PDF-1.4 ${typ} ${id}`),
+			name: 'x.pdf',
+			mime: 'application/pdf'
+		});
+	const rechnung = (
+		nummer: string,
+		datum: string,
+		teile: [satz: number, netto: number][],
+		gezahlt: [datum: string, cent: number][]
+	) => {
+		const netto = teile.reduce((s, [, n]) => s + n, 0);
+		const steuer = teile.reduce((s, [satz, n]) => s + Math.round((n * satz) / 10000), 0);
+		const r = db
+			.insert(rechnungen)
+			.values({
+				firmaId: 1,
+				kundeId,
+				nummer,
+				status: 'bezahlt',
+				rechnungsdatum: datum,
+				summeNettoCent: netto,
+				summeSteuerCent: steuer,
+				summeBruttoCent: netto + steuer
+			})
+			.returning()
+			.get();
+		teile.forEach(([satz, n], i) =>
+			db
+				.insert(positionen)
+				.values({
+					rechnungId: r.id,
+					pos: i + 1,
+					bezeichnung: 'Leistung',
+					einzelpreisCent: n,
+					steuersatzHundertstel: satz,
+					gesamtNettoCent: n
+				})
+				.run()
+		);
+		for (const [d, cent] of gezahlt)
+			db.insert(zahlungen).values({ rechnungId: r.id, datum: d, betragCent: cent }).run();
+		db.update(rechnungen)
+			.set({ pdfDateiId: pdf('rechnung', r.id).id })
+			.where(eq(rechnungen.id, r.id))
+			.run();
+		return r.id;
+	};
+	const anlage = (angeschafft: string, bezahlt: string | null) => {
+		const x = db
+			.insert(anlagen)
+			.values({
+				firmaId: 1,
+				bezeichnung: 'Kamera',
+				anschaffungsdatum: angeschafft,
+				zahlungsdatum: bezahlt,
+				betragBruttoCent: 119000,
+				betragNettoCent: 100000,
+				anschaffungskostenCent: 100000,
+				vorsteuerAbziehbar: true,
+				methode: 'linear'
+			})
+			.returning()
+			.get();
+		pdf('anlage', x.id);
+		return x.id;
+	};
+	const dateien = (jahr: number) =>
+		leseZip(datevExport(db, basis, 1, jahr).zip).map((d) => ({
+			name: d.name.replace(`Belege_${jahr}/`, ''),
+			text: d.inhalt().toString('utf8')
+		}));
+	const stapel = (jahr: number) =>
+		datevBuchungen(db, 1, jahr, datevEinstellungen({ berater: '1001', mandant: '1', skr: '03' }));
+	return { db, basis, rechnung, anlage, dateien, stapel };
+}
+
+describe('DATEV-Export: Belege und Buchungen passen zusammen', () => {
+	it('Rechnung vom Dezember, bezahlt im Januar: PDF liegt in beiden Jahren, gebucht nur bei Zahlung', async () => {
+		const f = await regelbesteuert();
+		f.rechnung('0100', '2025-12-15', [[1900, 10000]], [['2026-01-10', 11900]]);
+		expect(f.stapel(2025).buchungen).toEqual([]);
+		expect(f.stapel(2026).buchungen.map((b) => [b.beleg, b.cent])).toEqual([['0100', 11900]]);
+		for (const jahr of [2025, 2026]) {
+			const d = f.dateien(jahr);
+			expect(d.map((x) => x.name)).toContain('Rechnungen/0100_Kunde GmbH.pdf');
+			expect(datevPruefblatt(f.db, f.basis, 1, jahr).fehlend).toEqual([]);
+		}
+		expect(f.dateien(2026).find((x) => x.name === 'Verzeichnis.csv')!.text).toContain(
+			'Rechnung aus 2025, Zahlung 2026'
+		);
+	});
+
+	it('Anlage über den Jahreswechsel: gleiche Nummer in Stapel, Verzeichnis und Dateiname', async () => {
+		const f = await regelbesteuert();
+		const id = f.anlage('2025-12-20', '2026-01-05');
+		const b = f.stapel(2026).buchungen;
+		expect(b.map((x) => [x.beleg, x.bu])).toEqual([[`AN${id}`, '9']]);
+		const d = f.dateien(2026);
+		expect(d.map((x) => x.name)).toContain(`Anlagen/AN${id}_2025-12-20_Kamera.pdf`);
+		expect(d.find((x) => x.name === 'Verzeichnis.csv')!.text).toContain(`;AN${id};`);
+		expect(f.dateien(2025).map((x) => x.name)).toContain(`Anlagen/AN${id}_2025-12-20_Kamera.pdf`);
+	});
+
+	it('7 %, gemischte Sätze und Teilzahlungen: centgenau auf die Erlöskonten', async () => {
+		const f = await regelbesteuert();
+		f.rechnung('0101', '2026-02-01', [[700, 10000]], [['2026-02-05', 10700]]);
+		// 119,00 € zu 19 % und 53,50 € zu 7 %, in zwei krummen Teilen bezahlt
+		const teile: [number, number][] = [
+			[1900, 10000],
+			[700, 5000]
+		];
+		f.rechnung('0102', '2026-03-01', teile, [
+			['2026-03-05', 3333],
+			['2026-03-06', 13917]
+		]);
+		const { buchungen, hinweise } = f.stapel(2026);
+		const summe = (konto: string, beleg: string) =>
+			buchungen
+				.filter((b) => b.gegenkonto === konto && b.beleg === beleg)
+				.reduce((s, b) => s + b.cent, 0);
+		expect(summe('8300', '0101')).toBe(10700);
+		expect(summe('8400', '0101')).toBe(0);
+		const je = (datum: string) => buchungen.filter((b) => b.datum === datum).map((b) => b.cent);
+		expect(je('2026-03-05').reduce((s, c) => s + c)).toBe(3333);
+		expect(je('2026-03-06').reduce((s, c) => s + c)).toBe(13917);
+		expect(Math.abs(summe('8400', '0102') - 11900)).toBeLessThanOrEqual(1);
+		expect(Math.abs(summe('8300', '0102') - 5350)).toBeLessThanOrEqual(1);
+		expect(hinweise.join(' ')).toMatch(/mehreren Steuersätzen.*0102/);
+	});
+
+	it('steuerfreie Erlöse laufen nicht über ein Automatikkonto und werden genannt', async () => {
+		const f = await regelbesteuert();
+		f.rechnung('0103', '2026-04-01', [[0, 10000]], [['2026-04-02', 10000]]);
+		const { buchungen, hinweise } = f.stapel(2026);
+		expect(buchungen.map((b) => b.gegenkonto)).toEqual(['8200']);
+		expect(hinweise.join(' ')).toContain('0103 (0 %)');
+	});
+
+	it('Prüfblatt nennt fehlende PDFs und Dateien; der Export bricht nicht ab', async () => {
+		const f = await regelbesteuert();
+		const ohne = f.rechnung('0104', '2026-05-01', [[1900, 10000]], [['2026-05-02', 11900]]);
+		const weg = f.rechnung('0105', '2026-05-01', [[1900, 10000]], [['2026-05-02', 11900]]);
+		f.db.update(rechnungen).set({ pdfDateiId: null }).where(eq(rechnungen.id, ohne)).run();
+		const datei = f.db.select().from(rechnungen).where(eq(rechnungen.id, weg)).get()!.pdfDateiId!;
+		const pfad = f.db.select().from(dateien).where(eq(dateien.id, datei)).get()!.pfad;
+		rmSync(join(f.basis, pfad), { force: true });
+		const p = datevPruefblatt(f.db, f.basis, 1, 2026);
+		expect(p.fehlend.map((x) => [x.nr, x.grund, x.erzeugbar, x.gebucht])).toEqual([
+			['0104', 'PDF noch nicht erzeugt', true, true],
+			['0105', 'Datei fehlt in der Ablage', false, true]
+		]);
+		expect([p.buchungen, p.vorgaenge]).toEqual([2, 2]);
+		expect(datevExport(f.db, f.basis, 1, 2026).fehlend).toBe(2);
 	});
 });

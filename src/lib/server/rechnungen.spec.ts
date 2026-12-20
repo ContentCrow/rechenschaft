@@ -21,7 +21,9 @@ import {
 	schliesseAb,
 	speichereEntwurf,
 	storniere,
-	stornoZu
+	stornoZu,
+	ZahlungBestaetigen,
+	zahlungenZu
 } from './rechnungen';
 import { rechnungen as rTab } from './db/schema';
 import { parsePositionen, baueDokument } from '#lib/domain/rechnung.js';
@@ -186,6 +188,65 @@ describe('Zahlung, Storno, Kopie, Zurücknehmen', () => {
 		).toThrow(AktionNichtMoeglich);
 	});
 
+	it('doppelt gesendete Zahlung bucht nur einmal, geänderte Angaben werden abgelehnt', () => {
+		const r = abgeschlossen();
+		const z = { datum: '2026-11-05', betragCent: 50000, notiz: '' };
+		const vorgang = 'a-1';
+		expect(erfasseZahlung(db, firmaId, r.id, z, nutzerId, { vorgang })).toMatchObject({
+			bezahltCent: 50000,
+			wiederholt: false
+		});
+		expect(erfasseZahlung(db, firmaId, r.id, z, nutzerId, { vorgang })).toMatchObject({
+			bezahltCent: 50000,
+			status: 'offen',
+			wiederholt: true
+		});
+		expect(zahlungenZu(db, r.id)).toHaveLength(1);
+		expect(() =>
+			erfasseZahlung(db, firmaId, r.id, { ...z, betragCent: 60000 }, nutzerId, { vorgang })
+		).toThrow(/anderen Angaben/);
+		// dieselbe Kennung bei einer anderen Rechnung ist ebenfalls keine Wiederholung
+		const b = abgeschlossen();
+		expect(() => erfasseZahlung(db, firmaId, b.id, z, nutzerId, { vorgang })).toThrow(
+			/anderen Angaben/
+		);
+		expect(zahlungenZu(db, b.id)).toHaveLength(0);
+	});
+
+	it('Überzahlung und gleiche zweite Zahlung nur nach Bestätigung', () => {
+		const r = abgeschlossen();
+		const z = { datum: '2026-11-05', betragCent: 50000, notiz: '' };
+		erfasseZahlung(db, firmaId, r.id, z, nutzerId, { vorgang: 'b-1' });
+		expect(() => erfasseZahlung(db, firmaId, r.id, z, nutzerId, { vorgang: 'b-2' })).toThrow(
+			ZahlungBestaetigen
+		);
+		const zuViel = { datum: '2026-11-06', betragCent: 160000, notiz: '' };
+		expect(() => erfasseZahlung(db, firmaId, r.id, zuViel, nutzerId)).toThrow(/100,00 € mehr/);
+		expect(zahlungenZu(db, r.id)).toHaveLength(1);
+		expect(erfasseZahlung(db, firmaId, r.id, zuViel, nutzerId, { bestaetigt: true })).toMatchObject(
+			{ status: 'bezahlt', bezahltCent: 210000 }
+		);
+	});
+
+	it('Zahlung löschen ohne Treffer ändert nichts, auch keinen Entwurf', () => {
+		const e = erstelleEntwurf(db, firmaId, nutzerId);
+		befuellen(e.id);
+		expect(() => loescheZahlung(db, firmaId, e.id, 999, nutzerId)).toThrow(AktionNichtMoeglich);
+		expect(holeRechnung(db, firmaId, e.id)).toMatchObject({ status: 'entwurf', nummer: null });
+		const r = abgeschlossen();
+		erfasseZahlung(
+			db,
+			firmaId,
+			r.id,
+			{ datum: '2026-11-05', betragCent: 200000, notiz: '' },
+			nutzerId
+		);
+		expect(() => loescheZahlung(db, firmaId, r.id, 999, nutzerId)).toThrow(/nicht \(mehr\)/);
+		expect(holeRechnung(db, firmaId, r.id)!.status).toBe('bezahlt');
+		loescheZahlung(db, firmaId, r.id, zahlungenZu(db, r.id)[0].id, nutzerId);
+		expect(holeRechnung(db, firmaId, r.id)!.status).toBe('offen');
+	});
+
 	it('Storno: Nummer -S, negative Beträge, Original storniert, kein zweites Storno', () => {
 		const r = abgeschlossen();
 		const s = storniere(db, firmaId, r.id, 'Adresse falsch', nutzerId);
@@ -247,7 +308,7 @@ describe('Zahlung, Storno, Kopie, Zurücknehmen', () => {
 			nutzerId
 		);
 		expect(() => nimmAbschlussZurueck(db, firmaId, b.id, nutzerId)).toThrow(/Zahlungen/);
-		loescheZahlung(db, firmaId, b.id, db.select().from(rTab).all().length ? 1 : 1, nutzerId);
+		loescheZahlung(db, firmaId, b.id, zahlungenZu(db, b.id)[0].id, nutzerId);
 	});
 
 	it('während einer laufenden PDF-Ausgabe keine Rücknahme; danach wieder möglich', () => {

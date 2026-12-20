@@ -162,6 +162,13 @@
       "when": 1795472758396,
       "tag": "0022_sicherung",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1797728843149,
+      "tag": "0023_zahlung_vorgang_und_probe",
+      "breakpoints": true
     }
   ]
 }

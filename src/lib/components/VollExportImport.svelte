@@ -61,6 +61,10 @@
 			<code>belege/ausgaben/2025/001_Netcup_Webhosting.pdf</code>. Zum Umziehen auf einen anderen
 			Rechner oder als zusätzliche Sicherung. Benutzerkonto und Passwort sind nicht enthalten.
 		</p>
+		<p class="mt-2 text-sm text-amber-700">
+			Das ZIP ist nicht verschlüsselt. Wer die Datei hat, kann alle Kunden, Rechnungen und Belege
+			lesen. Lege sie nur dort ab, wo sie geschützt ist, und lösche Kopien im Download-Ordner.
+		</p>
 		<a
 			href={resolve('/einstellungen/export')}
 			download

@@ -4,13 +4,14 @@
 	import { aktion } from '#lib/aktion.js';
 	import { enhance } from '$app/forms';
 	import Kopfzeile from '#lib/components/Kopfzeile.svelte';
+	import Menue from '#lib/components/Menue.svelte';
 	import Blaettern from '#lib/components/Blaettern.svelte';
 	import StatusBadge from '#lib/components/StatusBadge.svelte';
 	import Hinweis from '#lib/components/Hinweis.svelte';
 	import RechnungsDokument from '#lib/components/RechnungsDokument.svelte';
 	import { formatBetrag, formatEuro } from '#lib/domain/geld.js';
 	import { formatDatum } from '#lib/domain/datum.js';
-	import type { PageProps } from './$types';
+	import type { PageProps, SubmitFunction } from './$types';
 
 	let { data, form }: PageProps = $props();
 	const r = $derived(data.rechnung);
@@ -40,25 +41,27 @@
 			: `${r.typ === 'storno' ? 'Stornorechnung' : 'Rechnung'} ${r.nummer}`
 	);
 	const knopf = 'rounded-full px-4 py-2 text-sm font-medium';
-	const menuePunkt = 'block w-full px-4 py-2 text-left text-sm hover:bg-stone-50';
 	const zeit = (d: Date) =>
 		new Date(d).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
 	const fehlerVon = (bereich: string) =>
 		form && 'bereich' in form && form.bereich === bereich && 'fehler' in form
 			? (form.fehler as string)
 			: null;
+	/** Läuft gerade ein Dialogformular? Dann nimmt es keinen zweiten Klick an. */
+	let sendet = $state(false);
 	const schliessenBeiErfolg =
-		(d: () => HTMLDialogElement | undefined) =>
-		() =>
-		async ({
-			update,
-			result
-		}: {
-			update: (o?: { reset?: boolean }) => Promise<void>;
-			result: { type: string };
-		}) => {
-			await update({ reset: false });
-			if (result.type === 'success' || result.type === 'redirect') d()?.close();
+		(d: () => HTMLDialogElement | undefined): SubmitFunction =>
+		({ cancel }) => {
+			if (sendet) return cancel();
+			sendet = true;
+			return async ({ update, result }) => {
+				try {
+					await update({ reset: false });
+					if (result.type === 'success' || result.type === 'redirect') d()?.close();
+				} finally {
+					sendet = false;
+				}
+			};
 		};
 </script>
 
@@ -68,13 +71,6 @@
 	{#snippet aktionen()}
 		<Blaettern n={data.blaettern} />
 		{#if entwurf}
-			<form
-				method="POST"
-				action={aktion('loeschen')}
-				use:enhance={mitBestaetigung('Entwurf endgültig löschen?')}
-			>
-				<button class="{knopf} text-red-700 hover:bg-red-50">Entwurf löschen</button>
-			</form>
 			<a
 				href={resolve(`rechnungen/${r.id}/pdf?anzeigen=1`)}
 				data-sveltekit-reload
@@ -94,6 +90,16 @@
 					abschlussDialog?.showModal();
 				}}>Abschließen …</button
 			>
+			<Menue beschriftung="Weitere Aktionen">
+				{#snippet knopf()}•••{/snippet}
+				<form
+					method="POST"
+					action={aktion('loeschen')}
+					use:enhance={mitBestaetigung('Entwurf endgültig löschen?')}
+				>
+					<button class="menue-eintrag text-red-700">Entwurf löschen</button>
+				</form>
+			</Menue>
 		{:else}
 			{#if !importiert || data.originalPdf}
 				<a
@@ -124,47 +130,40 @@
 					onclick={() => zahlungDialog?.showModal()}>Zahlung erfassen</button
 				>
 			{/if}
-			<details class="relative">
-				<summary
-					class="{knopf} cursor-pointer list-none border border-stone-300 hover:bg-stone-50"
-					aria-label="Weitere Aktionen">•••</summary
-				>
-				<div
-					class="absolute right-0 z-20 mt-2 w-64 rounded-md border border-stone-200 bg-white py-1 whitespace-normal shadow-lg max-md:fixed max-md:inset-x-2 max-md:w-auto"
-				>
-					<form method="POST" action={aktion('kopieren')}>
-						<button class={menuePunkt}>Kopieren und bearbeiten</button>
+			<Menue beschriftung="Weitere Aktionen">
+				{#snippet knopf()}•••{/snippet}
+				<form method="POST" action={aktion('kopieren')}>
+					<button class="menue-eintrag">Kopieren und bearbeiten</button>
+				</form>
+				{#if r.typ === 'rechnung' && (r.status === 'offen' || r.status === 'bezahlt')}
+					<button
+						type="button"
+						class="menue-eintrag text-red-700"
+						onclick={() => stornoDialog?.showModal()}>Stornieren …</button
+					>
+				{/if}
+				{#if data.zuruecknehmenGrund === null}
+					<form
+						method="POST"
+						action={aktion('zuruecknehmen')}
+						use:enhance={mitBestaetigung(
+							`Abschluss zurücknehmen? Die Rechnung wird wieder ein Entwurf und die Nummer ${r.nummer} wird frei.`
+						)}
+					>
+						<button class="menue-eintrag">Abschluss zurücknehmen</button>
 					</form>
-					{#if r.typ === 'rechnung' && (r.status === 'offen' || r.status === 'bezahlt')}
-						<button
-							type="button"
-							class="{menuePunkt} text-red-700"
-							onclick={() => stornoDialog?.showModal()}>Stornieren …</button
-						>
-					{/if}
-					{#if data.zuruecknehmenGrund === null}
-						<form
-							method="POST"
-							action={aktion('zuruecknehmen')}
-							use:enhance={mitBestaetigung(
-								`Abschluss zurücknehmen? Die Rechnung wird wieder ein Entwurf und die Nummer ${r.nummer} wird frei.`
-							)}
-						>
-							<button class={menuePunkt}>Abschluss zurücknehmen</button>
-						</form>
-					{:else if r.typ === 'rechnung' && r.status === 'offen'}
-						<p class="px-4 py-2 text-xs text-stone-500" title={data.zuruecknehmenGrund}>
-							Zurücknehmen nicht möglich: {data.zuruecknehmenGrund}
-						</p>
-					{/if}
-				</div>
-			</details>
+				{:else if r.typ === 'rechnung' && r.status === 'offen'}
+					<p class="px-4 py-2 text-xs text-stone-500" title={data.zuruecknehmenGrund}>
+						Zurücknehmen nicht möglich: {data.zuruecknehmenGrund}
+					</p>
+				{/if}
+			</Menue>
 		{/if}
 	{/snippet}
 </Kopfzeile>
 
 <main
-	class="grid grid-cols-[minmax(0,1fr)] gap-4 p-3 md:gap-6 md:p-6 xl:grid-cols-[auto_minmax(0,1fr)]"
+	class="grid grid-cols-[minmax(0,1fr)] gap-4 p-3 md:gap-6 md:p-6 xl:grid-cols-[minmax(0,1fr)_minmax(17.5rem,21.25rem)]"
 >
 	<div class="space-y-4">
 		<section
@@ -205,7 +204,7 @@
 				<p class="text-xs text-stone-500 uppercase">Betrag</p>
 				<p class="text-lg font-semibold tabular-nums">{formatEuro(r.summeBruttoCent)}</p>
 			</div>
-			{#if r.typ === 'rechnung' && r.faelligAm}
+			{#if r.typ === 'rechnung' && r.faelligAm && r.status !== 'storniert'}
 				<div>
 					<p class="text-xs text-stone-500 uppercase">Fällig</p>
 					<p class="tabular-nums">
@@ -222,8 +221,12 @@
 				</div>
 			{/if}
 			{#if offenCent && data.bezahltCent}<div>
+					<p class="text-xs text-stone-500 uppercase">Bezahlt</p>
+					<p class="tabular-nums">{formatEuro(data.bezahltCent)}</p>
+				</div>
+				<div>
 					<p class="text-xs text-stone-500 uppercase">Noch offen</p>
-					<p class="tabular-nums">{formatEuro(offenCent)}</p>
+					<p class="font-semibold tabular-nums">{formatEuro(offenCent)}</p>
 				</div>{/if}
 			{#if data.stornoZu}<div>
 					<p class="text-xs text-stone-500 uppercase">Storno zu</p>
@@ -241,6 +244,12 @@
 
 		{#if form && 'abgeschlossen' in form}<p class="rounded bg-teal-50 p-3 text-sm text-teal-800">
 				✓ Rechnung {form.abgeschlossen} abgeschlossen. Sie kann jetzt nicht mehr geändert werden.
+			</p>{/if}
+		{#if form && 'zahlungErfasst' in form}<p
+				role="status"
+				class="rounded bg-teal-50 p-3 text-sm text-teal-800"
+			>
+				✓ {form.zahlungErfasst}
 			</p>{/if}
 		{#if form && 'loeschFehler' in form}<Hinweis
 				art="fehler"
@@ -274,7 +283,7 @@
 			<iframe
 				src="/rechnungen/{r.id}/pdf?anzeigen=1"
 				title="Original-PDF"
-				class="h-[80vh] w-full rounded-lg bg-white shadow-sm xl:min-w-[60vw]"
+				class="h-[80vh] w-full rounded-lg bg-white shadow-sm"
 			></iframe>
 		{:else}
 			<p class="rounded-lg bg-white p-6 text-sm text-stone-600 shadow-sm">
@@ -284,10 +293,14 @@
 		{/if}
 	</div>
 
-	<aside class="space-y-4 xl:max-w-sm">
+	<aside class="space-y-4">
 		{#if r.typ === 'rechnung' && !entwurf}
 			<section class="rounded-lg bg-white p-5 shadow-sm">
 				<h2 class="ueberschrift-abschnitt">Zahlungen</h2>
+				{#if fehlerVon('zahlungLoeschen')}<Hinweis
+						art="fehler"
+						text={fehlerVon('zahlungLoeschen')!}
+					/>{/if}
 				<ul class="mt-3 space-y-2 text-sm">
 					{#each data.zahlungen as z (z.id)}
 						<li class="flex items-start justify-between gap-2">
@@ -346,8 +359,11 @@
 		<input type="hidden" name="vorgang" value={data.vorgang ?? ''} />
 		<h2 class="ueberschrift-abschnitt">Rechnung abschließen?</h2>
 		<p class="text-sm text-stone-700">
-			Die Rechnung erhält ihre endgültige Nummer und wird <b>unveränderlich</b>. Korrekturen sind
-			danach nur noch per Stornorechnung möglich.
+			Die Rechnung erhält ihre endgültige Nummer und wird <b>unveränderlich</b>{data.eRechnung
+				.gewaehlt
+				? ', das XML der E-Rechnung wird mit festgeschrieben'
+				: ''}. Solange du sie nicht geöffnet oder verschickt hast, kannst du den Abschluss
+			zurücknehmen; danach sind Korrekturen nur per Stornorechnung möglich.
 		</p>
 		{#if data.pruefung?.warnungen.length}
 			<ul class="list-inside list-disc rounded bg-amber-50 p-3 text-sm text-amber-900">
@@ -378,9 +394,9 @@
 				onclick={() => abschlussDialog?.close()}>Abbrechen</button
 			>
 			<button
-				disabled={!bestaetigt || (data.pruefung !== null && !data.pruefung.ok)}
+				disabled={sendet || !bestaetigt || (data.pruefung !== null && !data.pruefung.ok)}
 				class="{knopf} bg-teal-700 text-white hover:bg-teal-800 disabled:opacity-40"
-				>Endgültig abschließen</button
+				>{sendet ? 'Wird abgeschlossen …' : 'Endgültig abschließen'}</button
 			>
 		</div>
 	</form>
@@ -398,6 +414,7 @@
 			use:enhance={schliessenBeiErfolg(() => zahlungDialog)}
 			class="space-y-4 p-6"
 		>
+			<input type="hidden" name="vorgang" value={data.zahlungVorgang} />
 			<h2 class="ueberschrift-abschnitt">Zahlung erfassen</h2>
 			<div class="grid grid-cols-2 gap-3">
 				<label class="block text-sm text-stone-700"
@@ -431,13 +448,23 @@
 				wird die Rechnung als „bezahlt“ markiert.
 			</p>
 			{#if fehlerVon('zahlung')}<Hinweis art="fehler" text={fehlerVon('zahlung')!} />{/if}
+			{#if fehlerVon('zahlung') && form && 'bestaetigen' in form && form.bestaetigen}
+				<label class="flex items-start gap-2 text-sm"
+					><input type="checkbox" name="bestaetigt" class="mt-0.5 rounded border-stone-300" />Das
+					stimmt, trotzdem erfassen.</label
+				>
+			{/if}
 			<div class="flex justify-end gap-2">
 				<button
 					type="button"
 					class="{knopf} border border-stone-300"
 					onclick={() => zahlungDialog?.close()}>Abbrechen</button
 				>
-				<button class="{knopf} bg-teal-700 text-white hover:bg-teal-800">Zahlung speichern</button>
+				<button
+					disabled={sendet}
+					class="{knopf} bg-teal-700 text-white hover:bg-teal-800 disabled:opacity-40"
+					>{sendet ? 'Wird gespeichert …' : 'Zahlung speichern'}</button
+				>
 			</div>
 		</form>
 	{/key}
@@ -476,18 +503,9 @@
 				class="{knopf} border border-stone-300"
 				onclick={() => stornoDialog?.close()}>Abbrechen</button
 			>
-			<button class="{knopf} bg-gefahr">Stornieren</button>
+			<button disabled={sendet} class="{knopf} bg-gefahr disabled:opacity-40"
+				>{sendet ? 'Wird storniert …' : 'Stornieren'}</button
+			>
 		</div>
 	</form>
 </dialog>
-
-<style>
-	.dokument-rahmen {
-		zoom: 0.85;
-	}
-	@media (max-width: 900px) {
-		.dokument-rahmen {
-			zoom: 0.5;
-		}
-	}
-</style>

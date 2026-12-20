@@ -173,7 +173,13 @@
 			}}
 		class="flex flex-wrap items-center gap-2 rounded-lg bg-white p-4 shadow-sm"
 	>
-		<input name="titel" required placeholder="Neues To-do" class="{feld} min-w-0 flex-1 basis-64" />
+		<input
+			name="titel"
+			required
+			aria-label="Neues To-do"
+			placeholder="Neues To-do"
+			class="{feld} min-w-0 flex-1 basis-64"
+		/>
 		<div class="w-full sm:w-56">
 			<KundenAuswahl
 				kunden={data.kunden}
@@ -197,7 +203,12 @@
 	<div class="flex flex-wrap items-center gap-3 text-sm">
 		<div class="w-full sm:w-72">
 			{#key data.kundeId}
-				<KundenAuswahl kunden={data.kunden} wert={data.kundeId} beiWahl={filtern} />
+				<KundenAuswahl
+					kunden={data.kunden}
+					wert={data.kundeId}
+					beschriftung="Nach Kunde filtern"
+					beiWahl={filtern}
+				/>
 			{/key}
 		</div>
 		<nav class="flex gap-1 rounded-full bg-white p-1 shadow-sm" aria-label="Ansicht">

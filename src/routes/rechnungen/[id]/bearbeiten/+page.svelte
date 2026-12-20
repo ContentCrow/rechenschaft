@@ -244,7 +244,7 @@
 			<!-- Kopf: Logo/Firmenname kommt aus den Einstellungen -->
 			<p class="text-center text-xl text-stone-400">{data.firma.name}</p>
 
-			<div class="grid gap-8 md:grid-cols-[85mm_1fr]">
+			<div class="grid gap-8 lg:grid-cols-[85mm_minmax(0,1fr)]">
 				<!-- Empfänger -->
 				<div>
 					<p class="truncate text-[7.5pt] text-stone-500">
@@ -280,6 +280,7 @@
 								optionen={kundenOptionen}
 								bind:wert={kundeSuche}
 								platzhalter="Kunde suchen (Name, Nr., Ort) …"
+								beschriftung="Kunde"
 								klasse={feld}
 								beiAuswahl={(o) => waehleKunde(o.id)}
 							/>
@@ -362,10 +363,10 @@
 					aria-label="Einleitungstext"></textarea>
 			</div>
 
-			<!-- Positionen -->
-			<div>
+			<!-- Positionen: Spalten nach dem Platz auf dem Blatt, nicht nach der Fensterbreite -->
+			<div class="@container">
 				<div
-					class="grid gap-2 border-b border-stone-200 pb-2 text-sm font-semibold max-md:hidden md:grid-cols-[minmax(14rem,1fr)_4.5rem_6rem_6.5rem_4rem_6.5rem_1.5rem]"
+					class="grid gap-2 border-b border-stone-200 pb-2 text-sm font-semibold @max-3xl:hidden @3xl:grid-cols-[minmax(14rem,1fr)_4.5rem_6rem_6.5rem_4rem_6.5rem_1.5rem]"
 				>
 					<span>Bezeichnung</span><span class="text-right">Menge</span><span>Einheit</span><span
 						class="text-right">Preis</span
@@ -375,13 +376,14 @@
 				{#each positionen as p, i (i)}
 					<div class="group border-b border-stone-100 py-3">
 						<div
-							class="grid grid-cols-[repeat(4,minmax(0,1fr))_1.5rem] items-start gap-2 md:grid-cols-[minmax(14rem,1fr)_4.5rem_6rem_6.5rem_4rem_6.5rem_1.5rem]"
+							class="grid grid-cols-[repeat(4,minmax(0,1fr))_1.5rem] items-start gap-2 @3xl:grid-cols-[minmax(14rem,1fr)_4.5rem_6rem_6.5rem_4rem_6.5rem_1.5rem]"
 						>
-							<div class="max-md:col-span-4">
+							<div class="@max-3xl:col-span-4">
 								<Auswahlfeld
 									optionen={artikelOptionen}
 									bind:wert={p.bezeichnung}
 									platzhalter="Artikel suchen oder frei eingeben"
+									beschriftung="Bezeichnung, Position {i + 1}"
 									klasse={feld}
 									beiAuswahl={(o) => uebernimmArtikel(i, o.id)}
 									beiEingabe={() => {
@@ -392,8 +394,8 @@
 									}}
 								/>
 							</div>
-							<label class="flex flex-col md:contents"
-								><span class="text-xs text-stone-500 md:hidden">Menge</span>
+							<label class="flex flex-col @3xl:contents"
+								><span class="text-xs text-stone-500 @3xl:hidden">Menge</span>
 								<input
 									bind:value={p.menge}
 									inputmode="decimal"
@@ -401,8 +403,8 @@
 									aria-label="Menge Position {i + 1}"
 								/></label
 							>
-							<label class="flex flex-col md:contents"
-								><span class="text-xs text-stone-500 md:hidden">Einheit</span>
+							<label class="flex flex-col @3xl:contents"
+								><span class="text-xs text-stone-500 @3xl:hidden">Einheit</span>
 								<select
 									class={feld}
 									aria-label="Einheit Position {i + 1}"
@@ -422,8 +424,8 @@
 										>{/each}
 								</select></label
 							>
-							<label class="flex flex-col md:contents"
-								><span class="text-xs text-stone-500 md:hidden">Preis</span>
+							<label class="flex flex-col @3xl:contents"
+								><span class="text-xs text-stone-500 @3xl:hidden">Preis</span>
 								<input
 									bind:value={p.preis}
 									inputmode="decimal"
@@ -432,8 +434,8 @@
 									aria-label="Preis Position {i + 1}"
 								/></label
 							>
-							<label class="flex flex-col md:contents"
-								><span class="text-xs text-stone-500 md:hidden">Rabatt %</span>
+							<label class="flex flex-col @3xl:contents"
+								><span class="text-xs text-stone-500 @3xl:hidden">Rabatt %</span>
 								<input
 									bind:value={p.rabatt}
 									inputmode="decimal"
@@ -442,13 +444,13 @@
 									aria-label="Rabatt Position {i + 1}"
 								/></label
 							>
-							<span class="py-1 text-right tabular-nums max-md:col-span-4"
-								><span class="mr-1 text-xs text-stone-500 md:hidden">Gesamt</span>{zeilenGesamt(
+							<span class="py-1 text-right tabular-nums @max-3xl:col-span-4"
+								><span class="mr-1 text-xs text-stone-500 @3xl:hidden">Gesamt</span>{zeilenGesamt(
 									i
 								)}</span
 							>
 							<div
-								class="flex flex-col items-center text-stone-400 group-focus-within:opacity-100 group-hover:opacity-100 max-md:col-start-5 max-md:row-span-3 max-md:row-start-1 max-md:gap-2 md:opacity-0"
+								class="flex flex-col items-center text-stone-400 group-focus-within:opacity-100 group-hover:opacity-100 @max-3xl:col-start-5 @max-3xl:row-span-3 @max-3xl:row-start-1 @max-3xl:gap-2 @3xl:opacity-0"
 							>
 								<button
 									type="button"

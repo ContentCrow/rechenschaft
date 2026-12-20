@@ -480,16 +480,22 @@ export const positionen = sqliteTable('positionen', {
 	gesamtNettoCent: integer('gesamt_netto_cent').notNull().default(0)
 });
 
-export const zahlungen = sqliteTable('zahlungen', {
-	id: id(),
-	rechnungId: integer('rechnung_id')
-		.notNull()
-		.references(() => rechnungen.id),
-	datum: text('datum').notNull(),
-	betragCent: integer('betrag_cent').notNull(),
-	notiz: text('notiz').notNull().default(''),
-	erstelltAm: zeitstempel.erstelltAm
-});
+export const zahlungen = sqliteTable(
+	'zahlungen',
+	{
+		id: id(),
+		rechnungId: integer('rechnung_id')
+			.notNull()
+			.references(() => rechnungen.id),
+		datum: text('datum').notNull(),
+		betragCent: integer('betrag_cent').notNull(),
+		notiz: text('notiz').notNull().default(''),
+		/** Kennung des Formulars: ein doppelt gesendetes bucht nur einmal (NULL bei Importen) */
+		vorgang: text('vorgang'),
+		erstelltAm: zeitstempel.erstelltAm
+	},
+	(t) => [uniqueIndex('zahlung_vorgang').on(t.vorgang)]
+);
 
 // ---------------------------------------------------------------- Ausgaben, Dateien, Aktivitäten
 
@@ -890,7 +896,12 @@ export const sicherungsZiele = sqliteTable('sicherung_ziele', {
 	zugang: text('zugang', { mode: 'json' }).$type<Record<string, string>>(),
 	aktiv: integer('aktiv', { mode: 'boolean' }).notNull().default(true),
 	letzteSicherungAm: integer('letzte_sicherung_am', { mode: 'timestamp_ms' }),
+	/** Letzte bestandene Probe */
 	letzteProbeAm: integer('letzte_probe_am', { mode: 'timestamp_ms' }),
+	/** Letzter Probeversuch, auch fehlgeschlagen (Wartezeit und Reihenfolge der Ziele) */
+	letzterProbeVersuchAm: integer('letzter_probe_versuch_am', { mode: 'timestamp_ms' }),
+	/** Meldung der letzten Probe, wenn sie fehlschlug */
+	probeFehler: text('probe_fehler'),
 	/** Alte Stände zuletzt entfernt (forget --prune, höchstens wöchentlich) */
 	letztesAufraeumenAm: integer('letztes_aufraeumen_am', { mode: 'timestamp_ms' }),
 	letzterFehler: text('letzter_fehler'),

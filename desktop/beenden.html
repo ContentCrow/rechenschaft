@@ -65,6 +65,38 @@
 					transform: translateX(300%);
 				}
 			}
+			ul {
+				margin: 0 0 18px;
+				padding: 0;
+				list-style: none;
+				max-height: 150px;
+				overflow-y: auto;
+			}
+			li {
+				padding: 8px 0;
+				border-top: 1px solid var(--rand);
+				overflow-wrap: anywhere;
+			}
+			li strong {
+				display: block;
+			}
+			.knoepfe {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 8px;
+			}
+			[hidden] {
+				display: none !important;
+			}
+			button:focus-visible {
+				outline: 2px solid var(--akzent);
+				outline-offset: 2px;
+			}
+			button.haupt {
+				background: var(--akzent);
+				border-color: var(--akzent);
+				color: var(--seite);
+			}
 			button {
 				font: inherit;
 				padding: 7px 16px;
@@ -77,15 +109,48 @@
 		</style>
 	</head>
 	<body>
-		<h1>Datensicherung vor dem Beenden</h1>
-		<p>
-			Rechenschaft sichert deine Daten in die eingerichteten Ziele und beendet sich danach von
-			selbst.
-		</p>
-		<div class="balken"><div></div></div>
-		<button id="ohne" type="button">Ohne Sicherung beenden</button>
+		<main aria-live="polite">
+			<h1 id="titel">Datensicherung vor dem Beenden</h1>
+			<p id="text"></p>
+			<div class="balken" id="balken"><div></div></div>
+			<ul id="fehler" hidden></ul>
+		</main>
+		<div class="knoepfe">
+			<button id="erneut" type="button" class="haupt" hidden>Erneut versuchen</button>
+			<button id="zurueck" type="button">Zurück zu Rechenschaft</button>
+			<button id="ohne" type="button">Ohne Sicherung beenden</button>
+		</div>
 		<script>
-			document.getElementById('ohne').addEventListener('click', () => window.beenden.ohne());
+			const teil = (id) => document.getElementById(id);
+			for (const id of ['erneut', 'zurueck', 'ohne'])
+				teil(id).addEventListener('click', () => window.beenden.waehle(id));
+			window.beenden.beiStand((stand) => {
+				const laeuft = stand.art === 'laeuft';
+				teil('titel').textContent = laeuft
+					? 'Datensicherung vor dem Beenden'
+					: stand.zeitlimit
+						? 'Die Sicherung dauert zu lange'
+						: 'Die Sicherung ist nicht vollständig';
+				teil('text').textContent = laeuft
+					? 'Rechenschaft sichert deine Daten in die eingerichteten Ziele und beendet sich danach von selbst.'
+					: stand.zeitlimit
+						? 'Nach 15 Minuten ist die Sicherung noch nicht fertig. Deine Daten auf diesem Rechner sind vollständig.'
+						: 'Deine Daten auf diesem Rechner sind vollständig. In diese Ziele konnte Rechenschaft sie nicht sichern:';
+				teil('balken').hidden = !laeuft;
+				teil('erneut').hidden = laeuft;
+				const liste = teil('fehler');
+				liste.hidden = laeuft || !stand.fehler.length;
+				liste.replaceChildren(
+					...(laeuft ? [] : stand.fehler).map((f) => {
+						const li = document.createElement('li');
+						const name = document.createElement('strong');
+						name.textContent = f.name;
+						li.append(name, f.meldung);
+						return li;
+					})
+				);
+				if (!laeuft) teil('erneut').focus();
+			});
 		</script>
 	</body>
 </html>

@@ -112,6 +112,10 @@ export type AufrufOptionen = {
 	cacheOrdner?: string;
 	/** zusätzliche Argumente vor dem Befehl, z. B. -o sftp.command=… */
 	vorweg?: string[];
+	/** Bricht restic ab (z. B. eine Probe, wenn die App beendet wird) */
+	signal?: AbortSignal;
+	/** Ausgabe als Strom verarbeiten, statt sie als Text zu sammeln (restic dump) */
+	verarbeite?: (strom: AsyncIterable<Buffer>) => Promise<void>;
 };
 
 /** restic ausführen; wirft ResticFehler mit verständlicher Meldung */
@@ -119,11 +123,22 @@ export function restic(
 	ziel: ResticZiel,
 	passwort: string,
 	args: string[],
-	{ eingabe, cwd, zeitlimitMs = 6 * 60 * 60 * 1000, cacheOrdner, vorweg = [] }: AufrufOptionen = {}
+	{
+		eingabe,
+		cwd,
+		zeitlimitMs = 6 * 60 * 60 * 1000,
+		cacheOrdner,
+		vorweg = [],
+		signal,
+		verarbeite
+	}: AufrufOptionen = {}
 ): Promise<{ stdout: string; stderr: string }> {
 	const programm = resticProgramm();
 	if (!programm)
 		return Promise.reject(new ResticFehler('Das Sicherungsprogramm fehlt.', 'sonstig', null, ''));
+	const abbruchFehler = () =>
+		new ResticFehler('Der Vorgang wurde abgebrochen.', 'abgebrochen', null, '');
+	if (signal?.aborted) return Promise.reject(abbruchFehler());
 	return new Promise((fertig, fehlschlag) => {
 		const kind = spawn(programm, [...vorweg, ...args], {
 			cwd,
@@ -135,7 +150,16 @@ export function restic(
 		let stderr = '';
 		let lesefehler: Error | null = null;
 		let abgelaufen = false;
-		kind.stdout!.on('data', (d) => (stdout += d));
+		let verarbeitung: Promise<void> | null = null;
+		let verarbeitungsfehler: unknown = null;
+		if (verarbeite)
+			verarbeitung = verarbeite(kind.stdout! as AsyncIterable<Buffer>).catch((e) => {
+				verarbeitungsfehler = e ?? new Error('Unbekannter Fehler');
+				kind.kill();
+			});
+		else kind.stdout!.on('data', (d) => (stdout += d));
+		const brichAb = () => kind.kill();
+		signal?.addEventListener('abort', brichAb, { once: true });
 		kind.stderr!.on('data', (d) => {
 			stderr += d;
 			if (stderr.length > 200_000) stderr = stderr.slice(-100_000);
@@ -146,12 +170,19 @@ export function restic(
 		}, zeitlimitMs);
 		kind.on('error', (e) => {
 			clearTimeout(uhr);
+			signal?.removeEventListener('abort', brichAb);
 			fehlschlag(
 				new ResticFehler(`Sicherungsprogramm nicht startbar: ${e.message}`, 'sonstig', null, '')
 			);
 		});
-		kind.on('close', (code) => {
+		kind.on('close', async (code) => {
 			clearTimeout(uhr);
+			signal?.removeEventListener('abort', brichAb);
+			await verarbeitung;
+			if (signal?.aborted) return fehlschlag(abbruchFehler());
+			// Endet restic selbst mit einem Fehler, sagt der mehr als der abgerissene Strom
+			if (verarbeitungsfehler && (code === 0 || code === null) && !abgelaufen)
+				return fehlschlag(verarbeitungsfehler);
 			if (lesefehler)
 				return fehlschlag(
 					new ResticFehler(

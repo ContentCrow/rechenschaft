@@ -24,8 +24,13 @@ und, falls vorhanden, ein Vorschlag zur Behebung. Bitte keine echten Geschäftsd
 
 ## Unterstützte Versionen
 
-Sicherheitskorrekturen gibt es für die jeweils **neueste stabile Version**. Die Desktop-App
-aktualisiert sich selbst, bitte die automatischen Updates eingeschaltet lassen.
+Sicherheitskorrekturen gibt es für die jeweils **neueste Version**. Solange es noch keine stabile
+Version gibt, ist das die neueste Vorabversion.
+
+Die Desktop-App **meldet** neue Versionen, installiert sie aber nicht selbst
+([ADR 0011](docs/adr/0011-updates-bis-zur-signatur-nur-melden.md)). Bitte die Update-Suche unter
+Einstellungen → Updates einschalten und gemeldete Versionen von der Release-Seite installieren. Ohne
+eingeschaltete Suche erfährst du von Korrekturen nur dort.
 
 ## Umfang
 

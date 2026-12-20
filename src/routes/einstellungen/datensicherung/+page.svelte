@@ -43,16 +43,17 @@
 		if (p) ordner = p;
 	}
 
-	// Während einer Sicherung den Stand abfragen
+	// Während einer Sicherung oder Probe (auch der selbsttätigen) den Stand abfragen
 	let laeuft = $derived(data.laeuft);
+	let proben = $derived(data.proben);
 	onMount(() => {
 		const takt = setInterval(async () => {
-			if (!laeuft) return;
-			const s = await (await fetch('/einstellungen/datensicherung/stand')).json();
-			if (!s.laeuft) {
-				laeuft = false;
-				await invalidateAll();
-			}
+			if (!laeuft && !proben.length) return;
+			const s = await (await fetch(resolve('/einstellungen/datensicherung/stand'))).json();
+			const fertig = (laeuft && !s.laeuft) || proben.some((id) => !s.proben.includes(id));
+			laeuft = s.laeuft;
+			proben = s.proben;
+			if (fertig) await invalidateAll();
 		}, 2000);
 		return () => clearInterval(takt);
 	});
@@ -79,7 +80,13 @@
 		{:else}
 			<div class="mt-3 flex flex-wrap items-center gap-3" role="status">
 				<span class="size-3 rounded-full {FARBE[data.ampel.farbe]}" aria-hidden="true"></span>
-				<span class="text-normal">{laeuft ? 'Sicherung läuft …' : data.ampel.text}</span>
+				<span class="text-normal"
+					>{laeuft
+						? 'Sicherung läuft …'
+						: proben.length
+							? 'Wiederherstellungsprobe läuft …'
+							: data.ampel.text}</span
+				>
 				{#if data.ziele.length}
 					<form method="POST" action="?/jetzt" use:enhance={nachJetzt} class="ml-auto">
 						<button class="knopf-primaer" disabled={laeuft}>Jetzt sichern</button>
@@ -159,7 +166,10 @@
 						<div class="flex flex-wrap items-start gap-3">
 							<div class="min-w-0 flex-1">
 								<p class="font-medium text-stone-900">
-									{z.name}
+									<span
+										class="mr-1 inline-block size-2.5 rounded-full {FARBE[z.ampel.farbe]}"
+										aria-hidden="true"
+									></span>{z.name}
 									<span class="text-hinweis font-normal"
 										>· {ARTEN[z.art]}{z.aktiv ? '' : ' · pausiert'}</span
 									>
@@ -170,7 +180,15 @@
 										z.letzteProbeAm
 									)}
 								</p>
-								{#if z.letzterFehler}<p class="text-sm text-red-700">{z.letzterFehler}</p>{/if}
+								{#if z.aktiv && z.ampel.farbe !== 'gruen'}<p class="text-sm text-stone-800">
+										{z.ampel.text}
+									</p>{/if}
+								{#if z.letzterFehler}<p class="text-sm text-red-700">
+										Letzte Sicherung fehlgeschlagen: {z.letzterFehler}
+									</p>{/if}
+								{#if z.probeFehler}<p class="text-sm text-red-700">
+										Letzte Probe fehlgeschlagen: {z.probeFehler}
+									</p>{/if}
 								{#if z.gleichesLaufwerk}
 									<p class="text-sm text-amber-700">
 										Liegt auf demselben Laufwerk wie die Daten – schützt nicht vor einem Defekt oder
@@ -207,9 +225,12 @@
 									<input type="hidden" name="id" value={z.id} />
 									<button
 										class="knopf-sekundaer"
-										disabled={laeuft || probeLaeuft !== null || !z.letzteSicherungAm}
+										disabled={laeuft ||
+											probeLaeuft !== null ||
+											proben.length > 0 ||
+											!z.letzteSicherungAm}
 										title="Wiederherstellungsprobe: Archiv prüfen und den neuesten Stand testweise auspacken"
-										>{probeLaeuft === z.id ? 'Prüft …' : 'Probe'}</button
+										>{probeLaeuft === z.id || proben.includes(z.id) ? 'Prüft …' : 'Probe'}</button
 									>
 								</form>
 								<form method="POST" action="?/schalten" use:enhance>

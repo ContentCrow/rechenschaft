@@ -8,6 +8,7 @@
 	import { goto } from '$app/navigation';
 	import Kopfzeile from '#lib/components/Kopfzeile.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import Menue from '#lib/components/Menue.svelte';
 	import Hinweis from '#lib/components/Hinweis.svelte';
 	import { formatEuro } from '#lib/domain/geld.js';
 	import { formatDatum } from '#lib/domain/datum.js';
@@ -65,49 +66,41 @@
 
 <svelte:head><title>EÜR {b.jahr} · Rechenschaft</title></svelte:head>
 
-<Kopfzeile titel="Einnahmen-Überschuss-Rechnung {b.jahr}" kurz="EÜR {b.jahr}">
+<Kopfzeile titel="EÜR {b.jahr}">
 	{#snippet aktionen()}
-		<select
-			class="rounded-md border-stone-300 text-sm print:hidden"
-			value={b.jahr}
-			onchange={(ev) => goto(resolve(`euer?jahr=${ev.currentTarget.value}`))}
-			aria-label="Jahr"
+		<label class="flex items-center gap-2 text-sm text-stone-600 print:hidden"
+			><span class="max-md:sr-only">Berichtsjahr</span><select
+				class="rounded-md border-stone-300 text-sm"
+				value={b.jahr}
+				onchange={(ev) => goto(resolve(`euer?jahr=${ev.currentTarget.value}`))}
+			>
+				{#each data.jahre as j (j)}<option value={j}>{j}</option>{/each}
+			</select></label
 		>
-			{#each data.jahre as j (j)}<option value={j}>{j}</option>{/each}
-		</select>
-		<a
-			href={resolve(`euer/belege?jahr=${b.jahr}`)}
-			download
-			class="knopf-symbol print:hidden"
-			title="Alle Belege, Rechnungen, EÜR und Verzeichnis als ZIP"
-			><Icon name="archiv" klasse="size-4" /><span class="sr-only">Belege (ZIP)</span></a
+		<button type="button" onclick={() => print()} class="knopf-sekundaer print:hidden"
+			><Icon name="drucken" klasse="size-4" />Drucken</button
 		>
-		<a
-			href={resolve(`euer/xlsx?jahr=${b.jahr}`)}
-			download
-			class="knopf-symbol print:hidden"
-			title="EÜR als Excel-Datei im Aufbau der bisherigen EUR.xlsx"
-			><Icon name="tabelle" klasse="size-4" /><span class="sr-only">Excel</span></a
-		>
-		<a
-			href={resolve(`euer/csv?jahr=${b.jahr}`)}
-			download
-			class="knopf-symbol print:hidden"
-			title="EÜR als CSV"><Icon name="datei" klasse="size-4" /><span class="sr-only">CSV</span></a
-		>
-		<a
-			href={data.datevBereit
-				? resolve(`euer/datev?jahr=${b.jahr}`)
-				: resolve('/einstellungen/datev')}
-			download={data.datevBereit ? '' : undefined}
-			class="knopf-symbol w-auto px-3 text-xs font-semibold print:hidden"
-			title={data.datevBereit
-				? 'DATEV-Buchungsstapel mit Belegen (ZIP) für die Steuerberatung'
-				: 'DATEV-Export einrichten (Berater- und Mandantennummer)'}>DATEV</a
-		>
-		<button onclick={() => print()} class="knopf-symbol print:hidden" title="Drucken"
-			><Icon name="drucken" klasse="size-4" /><span class="sr-only">Drucken</span></button
-		>
+		<div class="print:hidden">
+			<Menue>
+				{#snippet knopf()}Exportieren{/snippet}
+				<a href={resolve(`euer/steuerberatung?jahr=${b.jahr}`)} class="menue-eintrag"
+					>Für die Steuerberatung …<span class="block text-hinweis"
+						>{data.datevBereit
+							? 'Belege prüfen, dann DATEV-Stapel und Belege'
+							: 'Belege prüfen und DATEV einrichten'}</span
+					></a
+				>
+				<a href={resolve(`euer/belege?jahr=${b.jahr}`)} download class="menue-eintrag"
+					>Belege und EÜR (ZIP)</a
+				>
+				<a href={resolve(`euer/xlsx?jahr=${b.jahr}`)} download class="menue-eintrag"
+					>EÜR als Excel-Datei</a
+				>
+				<a href={resolve(`euer/csv?jahr=${b.jahr}`)} download class="menue-eintrag"
+					>EÜR als CSV-Datei</a
+				>
+			</Menue>
+		</div>
 	{/snippet}
 </Kopfzeile>
 

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { and, desc, eq, lt } from 'drizzle-orm';
+import { desc, eq, lt } from 'drizzle-orm';
 import type { DB } from './db/oeffnen';
 import { sicherungEinstellungen, sicherungsLaeufe, sicherungsZiele } from './db/schema';
 import {
@@ -13,17 +13,17 @@ import {
 } from './resticAufruf';
 import { sftpVorbereitung, type ZielEingabe } from './sicherungsZiele';
 import { systemMelder } from './systemMeldung';
-import { entferneSchnappschuss, erstelleSchnappschuss } from './schnappschuss';
+import { entferneSchnappschuss, erstelleSchnappschuss, oeffneStand } from './schnappschuss';
 import { vollExportStrom } from './vollexport';
-import { fehlertext } from './protokoll';
+import { fehlertext, protokolliere } from './protokoll';
 
 /**
  * Datensicherung mit restic (ADR 0003, Plan 5.1). Ein Lauf erzeugt eine Generation:
  * 1. Schnappschuss (schnappschuss.ts) – verschlüsselte Datenbank, Ablage, Manifest
- * 2. je Ziel: Archiv anlegen, falls nötig; veraltete Sperren lösen; Datenstand sichern
- * 3. je Ziel: Vollexport in offenen Formaten über stdin (nie als Klartext-Datei auf der Platte)
+ * 2. je Ziel: Archiv öffnen (angelegt wird es beim Einrichten); veraltete Sperren lösen; Datenstand sichern
+ * 3. je Ziel: Vollexport aus demselben Schnappschuss über stdin (nie als Klartext auf der Platte)
  * 4. alte Stände nach der Aufbewahrungsregel entfernen (höchstens wöchentlich prune)
- * Beide Teile tragen dieselbe Kennung (Tag gen:<generation>).
+ * Beide Teile tragen dieselbe Kennung (Tag gen:<generation>, dazu in beiden Manifesten).
  */
 export type Ziel = typeof sicherungsZiele.$inferSelect;
 export type Lauf = typeof sicherungsLaeufe.$inferSelect;
@@ -91,36 +91,75 @@ const cacheOrdner = (basis: string) => {
 export async function mitZiel<T>(
 	basis: string,
 	ziel: ResticZiel,
-	aufgabe: (o: AufrufOptionen) => Promise<T>
+	aufgabe: (o: AufrufOptionen) => Promise<T>,
+	signal?: AbortSignal
 ) {
 	const sftp = sftpVorbereitung(basis, ziel);
 	try {
-		return await aufgabe({ cacheOrdner: cacheOrdner(basis), vorweg: sftp.vorweg });
+		return await aufgabe({ cacheOrdner: cacheOrdner(basis), vorweg: sftp.vorweg, signal });
 	} finally {
 		sftp.aufraeumen();
 	}
 }
 
-/** Archiv am Ziel öffnen, sonst anlegen. Ein fremdes Archiv (falsches Passwort) bleibt unberührt. */
+/**
+ * Archiv am Ziel öffnen und veraltete Sperren lösen. Angelegt wird es nur beim Einrichten des Ziels
+ * (`anlegen`): Ist es später weg (Platte nicht angeschlossen, Ordner verschoben), ist das ein Fehler –
+ * ein stillschweigend neu angelegtes, leeres Archiv sähe wie eine vollständige Sicherung aus.
+ * Ein fremdes Archiv (falsches Passwort) bleibt unberührt.
+ */
 export async function bereiteZielVor(
 	basis: string,
 	ziel: ResticZiel,
 	passwort: string,
-	o: AufrufOptionen = { cacheOrdner: cacheOrdner(basis) }
+	o: AufrufOptionen,
+	anlegen = false
 ) {
 	try {
 		await restic(ziel, passwort, ['cat', 'config'], o);
 	} catch (e) {
 		if (!(e instanceof ResticFehler) || e.art !== 'kein-archiv') throw e;
-		if (ziel.art === 'ordner') mkdirSync(ziel.adresse, { recursive: true });
+		if (!anlegen)
+			throw new ResticFehler(
+				`Das Sicherungsarchiv ist nicht am Ziel. ${
+					ziel.art === 'ordner'
+						? 'Ist das Laufwerk angeschlossen oder wurde der Ordner verschoben?'
+						: 'Wurde der Speicherort geändert oder geleert?'
+				} Um dort neu zu beginnen, das Ziel entfernen und wieder einrichten.`,
+				'kein-archiv',
+				e.code,
+				e.ausgabe
+			);
+		if (ziel.art === 'ordner') {
+			try {
+				mkdirSync(ziel.adresse, { recursive: true });
+			} catch (e) {
+				throw new Error('Der Ordner lässt sich nicht anlegen. Ist das Laufwerk angeschlossen?', {
+					cause: e
+				});
+			}
+		}
 		await restic(ziel, passwort, ['init'], o);
 	}
 	// Nur veraltete Sperren (abgebrochene Läufe); Sperren laufender Vorgänge bleiben
 	await restic(ziel, passwort, ['unlock'], o).catch(() => undefined);
 }
 
-let laufend: Promise<SicherungsErgebnis> | null = null;
-export const sicherungLaeuft = () => laufend !== null;
+let kette: Promise<unknown> = Promise.resolve();
+/**
+ * Sicherungen und Proben laufen nie gleichzeitig: Sie teilen sich Arbeitsordner, und `restic check`
+ * braucht das Archiv für sich.
+ */
+export function nacheinander<T>(aufgabe: () => Promise<T>): Promise<T> {
+	const p = kette.then(aufgabe);
+	kette = p.catch(() => undefined);
+	return p;
+}
+
+type Auftrag = { ziele: Set<number>; versprechen: Promise<SicherungsErgebnis> };
+let laufend: Auftrag | null = null;
+let naechster: Auftrag | null = null;
+export const sicherungLaeuft = () => laufend !== null || naechster !== null;
 
 export type SicherungsErgebnis = {
 	generation: string | null;
@@ -128,20 +167,57 @@ export type SicherungsErgebnis = {
 	warnungen: string[];
 };
 
-/** Sichert in alle aktiven Ziele (oder die angegebenen). Nie zwei Läufe gleichzeitig. */
-export function sichere(db: DB, basis: string, firmaId: number, nurZiele?: number[]) {
-	if (laufend) return laufend;
-	laufend = sichereIntern(db, basis, firmaId, nurZiele).finally(() => (laufend = null));
-	return laufend;
+/**
+ * Sichert in alle aktiven Ziele (oder die angegebenen). Nie zwei Läufe gleichzeitig: Läuft schon
+ * einer, kommen die Ziele, die er nicht enthält, direkt danach an die Reihe. Das Versprechen löst
+ * sich erst, wenn alle angeforderten Ziele versucht wurden.
+ */
+export function sichere(
+	db: DB,
+	basis: string,
+	firmaId: number,
+	nurZiele?: number[]
+): Promise<SicherungsErgebnis> {
+	const ids =
+		nurZiele ??
+		zieleListe(db)
+			.filter((z) => z.aktiv)
+			.map((z) => z.id);
+	const starte = (ziele: Set<number>) => {
+		const versprechen = nacheinander(() => sichereIntern(db, basis, firmaId, [...ziele])).finally(
+			() => (laufend = null)
+		);
+		laufend = { ziele, versprechen };
+		return versprechen;
+	};
+	if (!laufend && !naechster) return starte(new Set(ids));
+
+	const offen = ids.filter((id) => !laufend?.ziele.has(id));
+	if (laufend && !offen.length) return laufend.versprechen;
+	if (naechster) for (const id of offen) naechster.ziele.add(id);
+	else {
+		const ziele = new Set(offen);
+		const weiter = () => {
+			naechster = null;
+			return starte(ziele);
+		};
+		naechster = { ziele, versprechen: laufend!.versprechen.then(weiter, weiter) };
+	}
+	const teile = [laufend?.versprechen, naechster.versprechen].filter((v) => v !== undefined);
+	return Promise.all(teile).then((liste) => ({
+		generation: liste.at(-1)!.generation,
+		ziele: liste.flatMap((e) => e.ziele).filter((z) => ids.includes(z.zielId)),
+		warnungen: [...new Set(liste.flatMap((e) => e.warnungen))]
+	}));
 }
 
 async function sichereIntern(
 	db: DB,
 	basis: string,
 	firmaId: number,
-	nurZiele?: number[]
+	nurZiele: number[]
 ): Promise<SicherungsErgebnis> {
-	const ziele = zieleListe(db).filter((z) => (nurZiele ? nurZiele.includes(z.id) : z.aktiv));
+	const ziele = zieleListe(db).filter((z) => nurZiele.includes(z.id));
 	const ergebnis: SicherungsErgebnis = { generation: null, ziele: [], warnungen: [] };
 	if (!ziele.length) return ergebnis;
 	if (!resticProgramm()) {
@@ -179,6 +255,8 @@ async function sichereIntern(
 	ergebnis.generation = generation;
 	ergebnis.warnungen.push(...stand.manifest.warnungen);
 	const tags = ['--host', HOST, '--tag', 'rechenschaft', '--tag', `gen:${generation}`];
+	const schluessel = (globalThis as { __rechenschaftDbSchluessel?: string })
+		.__rechenschaftDbSchluessel;
 
 	try {
 		for (const z of ziele) {
@@ -191,15 +269,21 @@ async function sichereIntern(
 						...o,
 						cwd: stand.ordner
 					});
-					await restic(
-						rz,
-						passwort,
-						['backup', '--stdin', '--stdin-filename', EXPORT_NAME, ...tags, '--tag', 'export'],
-						{
-							...o,
-							eingabe: vollExportStrom(db, basis, firmaId).teile
-						}
-					);
+					// Export aus der eingefrorenen Kopie und ihren Dateien, nicht aus der laufenden Datenbank
+					const kopie = oeffneStand(db, stand.ordner, schluessel);
+					try {
+						await restic(
+							rz,
+							passwort,
+							['backup', '--stdin', '--stdin-filename', EXPORT_NAME, ...tags, '--tag', 'export'],
+							{
+								...o,
+								eingabe: vollExportStrom(kopie.db, stand.ordner, firmaId, generation).teile
+							}
+						);
+					} finally {
+						kopie.schliesse();
+					}
 					let hinweis = '';
 					if (
 						!z.letztesAufraeumenAm ||
@@ -240,7 +324,8 @@ async function sichereIntern(
 					: null;
 				const meldung = `Gesichert (${stand.manifest.dateien.length} Dateien).${hinweis}${fehlt ? ` ${fehlt}` : ''}`;
 				db.update(sicherungsZiele)
-					.set({ letzteSicherungAm: new Date(), letzterFehler: fehlt })
+					// Zeitpunkt des Schnappschusses: Was danach geändert wurde, ist nicht gesichert
+					.set({ letzteSicherungAm: beginn, letzterFehler: fehlt })
 					.where(eq(sicherungsZiele.id, z.id))
 					.run();
 				protokolliereLauf(db, {
@@ -311,16 +396,6 @@ export const letzteLaeufe = (db: DB, zielId?: number, anzahl = 20) =>
 		.limit(anzahl)
 		.all();
 
-/** Letzter erfolgreicher Lauf einer Art (alle Ziele) */
-export const letzterErfolg = (db: DB, art: 'sicherung' | 'probe') =>
-	db
-		.select()
-		.from(sicherungsLaeufe)
-		.where(and(eq(sicherungsLaeufe.art, art), eq(sicherungsLaeufe.ok, true)))
-		.orderBy(desc(sicherungsLaeufe.id))
-		.limit(1)
-		.get();
-
 // ------------------------------------------------------------------ Ziele verwalten
 
 /** Ziel prüfen (Archiv öffnen oder anlegen) und erst bei Erfolg speichern */
@@ -328,7 +403,7 @@ export async function legeZielAn(db: DB, basis: string, eingabe: ZielEingabe) {
 	const { passwort } = einstellungen(db);
 	const rz: ResticZiel = { art: eingabe.art, adresse: eingabe.adresse, zugang: eingabe.zugang };
 	if (!resticProgramm()) throw new Error('Das Sicherungsprogramm fehlt (nur in der Desktop-App).');
-	await mitZiel(basis, rz, (o) => bereiteZielVor(basis, rz, passwort, o));
+	await mitZiel(basis, rz, (o) => bereiteZielVor(basis, rz, passwort, o, true));
 	return db.insert(sicherungsZiele).values(eingabe).returning().get();
 }
 
@@ -359,41 +434,60 @@ export function faelligeZiele(db: DB, jetzt = Date.now()) {
 	});
 }
 
-/** Vor dem Beenden sichern, wenn die letzte Sicherung eines aktiven Ziels älter als eine Stunde ist */
+/**
+ * Vor dem Beenden sichern, wenn die letzte Sicherung eines aktiven Ziels älter als eine Stunde ist
+ * oder sein letzter Lauf gescheitert ist (sonst ginge ein zweites Beenden ohne Rückfrage durch)
+ */
 export function sicherungVorBeendenNoetig(db: DB, jetzt = Date.now()) {
 	return zieleListe(db).some(
-		(z) => z.aktiv && (!z.letzteSicherungAm || jetzt - z.letzteSicherungAm.getTime() > 60 * 60_000)
+		(z) =>
+			z.aktiv &&
+			(!z.letzteSicherungAm ||
+				jetzt - z.letzteSicherungAm.getTime() > 60 * 60_000 ||
+				letzteLaeufe(db, z.id).find((l) => l.art === 'sicherung')?.ok === false)
 	);
 }
 
 export type Ampel = { farbe: 'gruen' | 'gelb' | 'rot'; text: string };
 
+/** Eine Probe gilt 45 Tage (fällig ist sie nach 30) */
+const PROBE_GILT_MS = 45 * TAG_MS;
+
 /**
- * Grün: alle aktiven Ziele in den letzten 36 Stunden gesichert und eine Probe in den letzten 45 Tagen.
- * Gelb: bis 72 Stunden, Probe überfällig oder ein Ziel mit Fehler. Rot: kein Ziel oder älter.
+ * Zustand eines Ziels. Rot: noch nie oder seit über 72 Stunden nicht gesichert, oder der letzte Stand
+ * hat die Wiederherstellungsprobe nicht bestanden. Gelb: über 36 Stunden, Fehler beim letzten Lauf,
+ * Probe fehlt oder ist überfällig. Grün: sonst.
  */
+export function zielAmpel(z: Ziel, jetzt = Date.now()): Ampel {
+	if (!z.letzteSicherungAm) return { farbe: 'rot', text: 'Noch nie gesichert.' };
+	const alter = jetzt - z.letzteSicherungAm.getTime();
+	if (alter > 3 * TAG_MS)
+		return { farbe: 'rot', text: `Letzte Sicherung vor ${Math.floor(alter / TAG_MS)} Tagen.` };
+	if (z.probeFehler)
+		return { farbe: 'rot', text: 'Die letzte Wiederherstellungsprobe ist fehlgeschlagen.' };
+	if (z.letzterFehler) return { farbe: 'gelb', text: 'Das Ziel meldet einen Fehler.' };
+	if (alter > 36 * 3_600_000)
+		return {
+			farbe: 'gelb',
+			text: `Letzte Sicherung vor ${Math.floor(alter / 3_600_000)} Stunden.`
+		};
+	if (!z.letzteProbeAm) return { farbe: 'gelb', text: 'Noch keine Wiederherstellungsprobe.' };
+	if (jetzt - z.letzteProbeAm.getTime() > PROBE_GILT_MS)
+		return { farbe: 'gelb', text: 'Die Wiederherstellungsprobe ist überfällig.' };
+	return { farbe: 'gruen', text: 'Gesichert und geprüft.' };
+}
+
+/** Gesamtampel: so gut wie das schlechteste aktive Ziel. Ohne Ziel rot. */
 export function sicherungsAmpel(db: DB, jetzt = Date.now()): Ampel {
 	const aktiv = zieleListe(db).filter((z) => z.aktiv);
 	if (!aktiv.length) return { farbe: 'rot', text: 'Es ist noch kein Sicherungsziel eingerichtet.' };
-	const aeltesteSicherung = Math.min(...aktiv.map((z) => z.letzteSicherungAm?.getTime() ?? 0));
-	if (!aeltesteSicherung) return { farbe: 'rot', text: 'Noch nicht in alle Ziele gesichert.' };
-	const stunden = (jetzt - aeltesteSicherung) / 3_600_000;
-	if (stunden > 72)
-		return { farbe: 'rot', text: `Letzte Sicherung vor ${Math.floor(stunden / 24)} Tagen.` };
-	const probe = letzterErfolg(db, 'probe');
-	const probeTage = probe ? (jetzt - probe.beginn.getTime()) / TAG_MS : Infinity;
-	if (aktiv.some((z) => z.letzterFehler))
-		return { farbe: 'gelb', text: 'Ein Ziel meldet einen Fehler.' };
-	if (stunden > 36)
-		return { farbe: 'gelb', text: `Letzte Sicherung vor ${Math.floor(stunden)} Stunden.` };
-	if (probeTage > 45)
-		return {
-			farbe: 'gelb',
-			text: probe
-				? 'Die Wiederherstellungsprobe ist überfällig.'
-				: 'Noch keine Wiederherstellungsprobe.'
-		};
-	return { farbe: 'gruen', text: 'Gesichert und geprüft.' };
+	const rang = { gruen: 0, gelb: 1, rot: 2 } as const;
+	const schlechtestes = aktiv
+		.map((z) => ({ name: z.name, ampel: zielAmpel(z, jetzt) }))
+		.reduce((a, b) => (rang[b.ampel.farbe] > rang[a.ampel.farbe] ? b : a));
+	const { farbe, text } = schlechtestes.ampel;
+	if (farbe === 'gruen' || aktiv.length === 1) return schlechtestes.ampel;
+	return { farbe, text: `„${schlechtestes.name}“: ${text}` };
 }
 
 /**
@@ -414,7 +508,7 @@ export function starteSicherungsZeitplan(
 		const faellig = faelligeZiele(db);
 		if (f === null || sicherungLaeuft() || !resticProgramm()) return;
 		if (!faellig.length) {
-			await probe?.().catch(() => undefined);
+			await probe?.();
 			return;
 		}
 		const e = await sichere(
@@ -431,6 +525,15 @@ export function starteSicherungsZeitplan(
 				url: '/einstellungen/datensicherung'
 			});
 	};
-	setTimeout(() => void lauf(), 2 * 60_000).unref?.();
-	setInterval(() => void lauf(), 15 * 60_000).unref?.();
+	const starte = () =>
+		lauf().catch((e) =>
+			protokolliere(db, {
+				quelle: 'server',
+				pfad: 'Zeitplan Datensicherung',
+				status: 0,
+				meldung: fehlertext(e)
+			})
+		);
+	setTimeout(() => void starte(), 2 * 60_000).unref?.();
+	setInterval(() => void starte(), 15 * 60_000).unref?.();
 }

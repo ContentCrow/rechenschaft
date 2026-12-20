@@ -17,10 +17,11 @@ import {
 	pruefeZuruecknehmen,
 	storniere,
 	stornoZu,
+	ZahlungBestaetigen,
 	zahlungenZu
 } from '#lib/server/rechnungen.js';
 import { istIsoDatum, heuteIso } from '#lib/domain/datum.js';
-import { parseBetragCent } from '#lib/domain/geld.js';
+import { formatEuro, parseBetragCent } from '#lib/domain/geld.js';
 import { ladeDokument } from '#lib/server/dokument.js';
 import { aktivitaetenZu } from '#lib/server/aktivitaeten.js';
 import { pruefeAbschluss } from '#lib/domain/rechnung.js';
@@ -102,6 +103,8 @@ export const load: PageServerLoad = ({ locals, params, url }) => {
 		zuruecknehmenGrund: r.status === 'entwurf' ? 'Entwurf' : pruefeZuruecknehmen(db, firmaId, r),
 		/** Kennung für den Abschluss: ein doppelt gesendetes Formular schließt nur einmal ab. */
 		vorgang: r.status === 'entwurf' ? randomUUID() : null,
+		/** Kennung für die nächste Zahlung: ein doppelt gesendetes Formular bucht nur einmal. */
+		zahlungVorgang: randomUUID(),
 		heute: heuteIso()
 	};
 };
@@ -139,17 +142,36 @@ export const actions = {
 			return fail(400, { bereich: 'zahlung', fehler: 'Betrag ist keine gültige Zahl.' });
 		}
 		try {
-			erfasseZahlung(
+			const e = erfasseZahlung(
 				db,
 				locals.nutzer!.firmaId,
 				r.id,
 				{ datum, betragCent, notiz: String(f.get('notiz') ?? '').trim() },
-				locals.nutzer!.id
+				locals.nutzer!.id,
+				{
+					vorgang: String(f.get('vorgang') ?? '') || undefined,
+					bestaetigt: f.get('bestaetigt') === 'on'
+				}
 			);
+			const rest = r.summeBruttoCent - e.bezahltCent;
+			return {
+				bereich: 'zahlung',
+				zahlungErfasst:
+					`Zahlung über ${formatEuro(betragCent)} erfasst. ` +
+					(rest > 0
+						? `Noch offen sind ${formatEuro(rest)}.`
+						: rest < 0
+							? `Die Rechnung ist bezahlt, ${formatEuro(-rest)} sind zu viel eingegangen.`
+							: 'Die Rechnung ist vollständig bezahlt.')
+			};
 		} catch (e) {
-			return fail(400, { bereich: 'zahlung', fehler: (e as Error).message });
+			if (!(e instanceof AktionNichtMoeglich)) throw e;
+			return fail(400, {
+				bereich: 'zahlung',
+				fehler: e.message,
+				bestaetigen: e instanceof ZahlungBestaetigen
+			});
 		}
-		return { bereich: 'zahlung', gespeichert: true };
 	},
 	zahlungLoeschen: async ({ request, locals, params }) => {
 		const r = rechnungOder404(locals.nutzer!.firmaId, params.id);
@@ -162,7 +184,8 @@ export const actions = {
 				locals.nutzer!.id
 			);
 		} catch (e) {
-			return fail(400, { bereich: 'zahlung', fehler: (e as Error).message });
+			if (!(e instanceof AktionNichtMoeglich)) throw e;
+			return fail(400, { bereich: 'zahlungLoeschen', fehler: e.message });
 		}
 	},
 	stornieren: async ({ request, locals, params }) => {

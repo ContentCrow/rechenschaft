@@ -102,14 +102,39 @@ export interface PositionFuerSumme {
 export function rechnungsSummen(positionen: PositionFuerSumme[], kleinunternehmer: boolean) {
 	const netto = positionen.reduce((s, p) => s + p.gesamtNettoCent, 0);
 	if (kleinunternehmer) return { nettoCent: netto, steuerCent: 0, bruttoCent: netto };
+	const steuer = bruttoJeSatz(positionen).reduce((s, x) => s + x.steuerCent, 0);
+	return { nettoCent: netto, steuerCent: steuer, bruttoCent: netto + steuer };
+}
+
+/** Netto, Steuer und Brutto je Steuersatz, höchster Satz zuerst (Regelbesteuerung). */
+export function bruttoJeSatz(positionen: PositionFuerSumme[]) {
 	const jeSatz = new Map<number, number>();
 	for (const p of positionen)
 		jeSatz.set(
 			p.steuersatzHundertstel,
 			(jeSatz.get(p.steuersatzHundertstel) ?? 0) + p.gesamtNettoCent
 		);
-	let steuer = 0;
-	for (const [satz, basis] of jeSatz)
-		steuer += Number(dividiereGerundet(BigInt(basis) * BigInt(satz), 10000n));
-	return { nettoCent: netto, steuerCent: steuer, bruttoCent: netto + steuer };
+	return [...jeSatz]
+		.sort(([a], [b]) => b - a)
+		.map(([satzHundertstel, nettoCent]) => {
+			const steuerCent = Number(
+				dividiereGerundet(BigInt(nettoCent) * BigInt(satzHundertstel), 10000n)
+			);
+			return { satzHundertstel, nettoCent, steuerCent, bruttoCent: nettoCent + steuerCent };
+		});
+}
+
+/** Teilt einen Betrag im Verhältnis der Gewichte auf; die Summe der Teile ist immer der Betrag. */
+export function verteile(betragCent: number, gewichte: number[]): number[] {
+	const ganz = gewichte.reduce((s, g) => s + g, 0);
+	if (ganz === 0) return gewichte.map((_, i) => (i === 0 ? betragCent : 0));
+	let gewicht = 0;
+	let verteilt = 0;
+	return gewichte.map((g) => {
+		gewicht += g;
+		const bisher = Number(dividiereGerundet(BigInt(betragCent) * BigInt(gewicht), BigInt(ganz)));
+		const teil = bisher - verteilt;
+		verteilt = bisher;
+		return teil;
+	});
 }

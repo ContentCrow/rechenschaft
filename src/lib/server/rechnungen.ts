@@ -24,7 +24,7 @@ import {
 	STANDARDTEXTE,
 	type Zahlungsbedingung
 } from '#lib/domain/zahlungsbedingung.js';
-import { rechnungsSummen } from '#lib/domain/geld.js';
+import { formatEuro, rechnungsSummen } from '#lib/domain/geld.js';
 import {
 	pruefeAbschluss,
 	type DokumentEingabe,
@@ -482,6 +482,8 @@ export function schliesseAb(
 // ------------------------------------------------------------------ Zahlungen
 
 export class AktionNichtMoeglich extends Error {}
+/** Die Zahlung ist möglich, sieht aber nach einem Versehen aus: erst nach Bestätigung buchen. */
+export class ZahlungBestaetigen extends AktionNichtMoeglich {}
 
 export function zahlungenZu(db: DB, rechnungId: number) {
 	return db
@@ -492,28 +494,59 @@ export function zahlungenZu(db: DB, rechnungId: number) {
 		.all();
 }
 
-/** Zahlung erfassen; bei vollständiger Zahlung wird die Rechnung „bezahlt“. */
+const alsEuro = (cent: number) => formatEuro(cent).replace('\u00a0', ' ');
+
+/**
+ * Zahlung erfassen; bei vollständiger Zahlung wird die Rechnung „bezahlt“.
+ *
+ * Mit `vorgang` (eine beim Laden der Seite vergebene Kennung) ist der Aufruf wiederholbar: Dieselbe
+ * Kennung mit denselben Angaben bucht nur einmal, mit anderen Angaben wird sie abgelehnt. Eine
+ * Überzahlung oder eine zweite Zahlung mit gleichem Datum und Betrag braucht `bestaetigt`.
+ */
 export function erfasseZahlung(
 	db: DB,
 	firmaId: number,
 	id: number,
 	z: { datum: string; betragCent: number; notiz: string },
-	nutzerId: number | null
+	nutzerId: number | null,
+	optionen: { vorgang?: string; bestaetigt?: boolean } = {}
 ) {
 	const r = holeRechnung(db, firmaId, id);
 	if (!r) throw new Error('Rechnung nicht gefunden');
 	if (r.typ !== 'rechnung' || (r.status !== 'offen' && r.status !== 'bezahlt'))
 		throw new AktionNichtMoeglich('Für diese Rechnung kann keine Zahlung erfasst werden.');
 	if (!(z.betragCent > 0)) throw new AktionNichtMoeglich('Der Betrag muss größer als 0 sein.');
+	const vorgang = optionen.vorgang || null;
 	return db.transaction((tx) => {
+		const bisher = tx.select().from(zahlungen).where(eq(zahlungen.rechnungId, id)).all();
+		const vorher = bisher.reduce((s, x) => s + x.betragCent, 0);
+		const schonDa = vorgang
+			? tx.select().from(zahlungen).where(eq(zahlungen.vorgang, vorgang)).get()
+			: undefined;
+		if (schonDa) {
+			const gleich =
+				schonDa.rechnungId === id &&
+				schonDa.datum === z.datum &&
+				schonDa.betragCent === z.betragCent &&
+				schonDa.notiz === z.notiz;
+			if (!gleich)
+				throw new AktionNichtMoeglich(
+					'Diese Zahlung ist schon mit anderen Angaben gespeichert. Bitte die Seite neu öffnen und die erfassten Zahlungen prüfen.'
+				);
+			return { status: r.status, bezahltCent: vorher, wiederholt: true };
+		}
+		const summe = vorher + z.betragCent;
+		if (!optionen.bestaetigt) {
+			if (summe > r.summeBruttoCent)
+				throw new ZahlungBestaetigen(
+					`Damit wären ${alsEuro(summe - r.summeBruttoCent)} mehr bezahlt als berechnet (offen sind ${alsEuro(Math.max(0, r.summeBruttoCent - vorher))}).`
+				);
+			if (bisher.some((x) => x.datum === z.datum && x.betragCent === z.betragCent))
+				throw new ZahlungBestaetigen('Eine Zahlung mit diesem Datum und Betrag ist schon erfasst.');
+		}
 		tx.insert(zahlungen)
-			.values({ rechnungId: id, ...z })
+			.values({ rechnungId: id, ...z, vorgang })
 			.run();
-		const summe = tx
-			.select({ s: sql<number>`coalesce(sum(${zahlungen.betragCent}), 0)` })
-			.from(zahlungen)
-			.where(eq(zahlungen.rechnungId, id))
-			.get()!.s;
 		const status = summe >= r.summeBruttoCent ? 'bezahlt' : 'offen';
 		tx.update(rechnungen)
 			.set({ status, geaendertAm: new Date() })
@@ -523,10 +556,10 @@ export function erfasseZahlung(
 			firmaId,
 			bezugTyp: 'rechnung',
 			bezugId: id,
-			text: `Zahlung über ${(z.betragCent / 100).toFixed(2).replace('.', ',')} € vom ${z.datum.split('-').reverse().join('.')} erfasst`,
+			text: `Zahlung über ${alsEuro(z.betragCent)} vom ${z.datum.split('-').reverse().join('.')} erfasst`,
 			nutzerId
 		});
-		return { status, bezahltCent: summe };
+		return { status, bezahltCent: summe, wiederholt: false };
 	});
 }
 
@@ -543,17 +576,26 @@ export function loescheZahlung(
 		throw new AktionNichtMoeglich(
 			'Bei stornierten Rechnungen können Zahlungen nicht geändert werden.'
 		);
+	// Entwürfe und Stornorechnungen haben keine Zahlungen – ihr Status darf sich hier nie ändern
+	if (r.typ !== 'rechnung' || (r.status !== 'offen' && r.status !== 'bezahlt'))
+		throw new AktionNichtMoeglich('Zu dieser Rechnung gibt es keine Zahlungen.');
 	db.transaction((tx) => {
-		tx.delete(zahlungen)
+		const geloescht = tx
+			.delete(zahlungen)
 			.where(and(eq(zahlungen.id, zahlungId), eq(zahlungen.rechnungId, rechnungId)))
 			.run();
+		if (geloescht.changes !== 1)
+			throw new AktionNichtMoeglich('Diese Zahlung gibt es nicht (mehr).');
 		const summe = tx
 			.select({ s: sql<number>`coalesce(sum(${zahlungen.betragCent}), 0)` })
 			.from(zahlungen)
 			.where(eq(zahlungen.rechnungId, rechnungId))
 			.get()!.s;
 		tx.update(rechnungen)
-			.set({ status: summe >= r.summeBruttoCent ? 'bezahlt' : 'offen' })
+			.set({
+				status: summe >= r.summeBruttoCent ? 'bezahlt' : 'offen',
+				geaendertAm: new Date()
+			})
 			.where(eq(rechnungen.id, rechnungId))
 			.run();
 		protokolliere(tx, {

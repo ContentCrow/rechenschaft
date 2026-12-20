@@ -30,6 +30,16 @@ Plan ohnehin manuelle Updates vor.
   fehlende oder falsche Signatur, falschen Herausgeber, Kanalwechsel während des Downloads und
   Abbruch.
 
+## Ergänzung vom 20.12.2026
+
+- Die Update-Suche hat drei Zustände: an, aus und **noch nicht entschieden**. Ohne Entscheidung fragt
+  die App nicht bei GitHub an. Gefragt wird in der Einrichtung und, bei vorhandenem Bestand, einmal
+  nach dem Start.
+- Vorabversionen (`-alpha.N`, `-beta.N`) kennzeichnet der Release-Ablauf auf GitHub als solche. Im
+  Kanal „Stabil“ sortiert die App sie zusätzlich selbst aus. Gibt es noch keine stabile Version, sagt
+  sie das. Wer eine Vorabversion nutzt und keinen Kanal gewählt hat, bekommt Vorabversionen gemeldet.
+- Jede Version wird je Kanal nur einmal gemeldet, auch über einen Neustart hinweg.
+
 ## Betrachtete Alternativen
 
 - **Weiter automatisch, Signatur später:** Das ist bequemer, macht aber den Release-Kanal zum

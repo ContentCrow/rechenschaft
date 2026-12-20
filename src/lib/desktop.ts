@@ -9,14 +9,16 @@ export type AktualisierungsStatus = {
 	aktiv: boolean;
 	version: string;
 	kanal: 'stabil' | 'beta';
-	/** Sucht von selbst nach Updates (sonst nur über „Jetzt suchen“) */
-	automatisch: boolean;
+	/** Sucht von selbst nach Updates; null = noch nicht entschieden, dann nur über „Jetzt suchen“ */
+	automatisch: boolean | null;
 	zustand: {
 		art:
 			| 'aus'
 			| 'bereit'
 			| 'sucht'
 			| 'aktuell'
+			/** Im stabilen Kanal gibt es bisher nur Vorabversionen */
+			| 'keine-stabile'
 			| 'verfuegbar'
 			| 'laedt'
 			| 'heruntergeladen'

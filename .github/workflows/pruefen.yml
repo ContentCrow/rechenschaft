@@ -19,6 +19,8 @@ jobs:
       - run: npm install -g npm@11 && npm ci
       - run: npm run check
       - run: npm run lint
+      # Ohne restic würden die Sicherungstests übersprungen; mit CI=true ist das ein Fehler
+      - run: node desktop/restic-laden.mjs
       - run: npx vitest run
       - run: npm run lizenzen
       - run: npm run build

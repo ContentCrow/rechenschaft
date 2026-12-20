@@ -321,36 +321,3 @@ export async function legeMitPasswortAn(verzeichnis, passwort) {
 	);
 	return { ok: true, datenschluessel, wiederherstellungscode: code };
 }
-
-// ------------------------------------------------------------------ Wiederherstellung aus einer Sicherung
-
-/**
- * Datenschlüssel vom Notfallblatt in den Schlüsselbund dieses Rechners legen (frischer Rechner,
- * Wiederherstellung). Der bisherige schluessel.bin wird als .vor-wiederherstellung aufgehoben,
- * eine Passwortdatei des leeren Bestands entfällt.
- */
-export function legeWiederhergestelltenSchluesselAb(verzeichnis, hex) {
-	if (!/^[0-9a-f]{64}$/.test(hex)) return { ok: false, fehler: 'Ungültiger Schlüssel.' };
-	if (!schluesseldienstVorhanden())
-		return {
-			ok: false,
-			fehler:
-				'Auf diesem System steht kein Schlüsseldienst zur Verfügung (z. B. GNOME-Schlüsselbund). Bitte zuerst einrichten.'
-		};
-	const p = pfade(verzeichnis);
-	if (existsSync(p.bund)) renameSync(p.bund, `${p.bund}.vor-wiederherstellung`);
-	rmSync(p.passwort, { force: true });
-	schreibeSicher(p.bund, safeStorage.encryptString(hex));
-	return { ok: true };
-}
-
-/** Nach misslungenem Eintauschen: den vorherigen Schlüssel zurücklegen */
-export function stelleSchluesselVorWiederherstellungHer(verzeichnis) {
-	const p = pfade(verzeichnis);
-	if (existsSync(`${p.bund}.vor-wiederherstellung`))
-		renameSync(`${p.bund}.vor-wiederherstellung`, p.bund);
-}
-
-export function entferneSchluesselVorWiederherstellung(verzeichnis) {
-	rmSync(`${pfade(verzeichnis).bund}.vor-wiederherstellung`, { force: true });
-}

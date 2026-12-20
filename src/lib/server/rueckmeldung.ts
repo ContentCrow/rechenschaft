@@ -5,13 +5,14 @@ import type { DB } from './db/oeffnen';
 import { firmen } from './db/schema';
 import { anonymisierer, bekannteAngaben, type Bekannt } from './anonymisieren';
 import { leseProtokoll, protokollAlsText } from './protokoll';
-import { APP_VERSION } from './version';
+import { APP_BAU, APP_VERSION } from './version';
 
 /**
  * „Fehler melden“ und „Funktion vorschlagen“ (ADR 0010): Die Meldung geht nur auf Knopfdruck und
  * nur an rechenschaft.org, das sie per E-Mail an das Projekt weiterleitet. Mitgeschickt wird nur,
  * was für die Fehlersuche nötig ist (Version, System, Fehlerprotokoll der letzten 30 Tage) – und
- * auch das erst nach der Anonymisierung (anonymisieren.ts). Die Vorschau zeigt genau diesen Stand.
+ * auch das erst nach der Anonymisierung (anonymisieren.ts). Die Vorschau zeigt genau diesen Stand,
+ * auch den eigenen Text. Der Filter kennt nur Stammdaten und übliche Muster – prüfen muss die Person.
  */
 export const RUECKMELDUNG_URL =
 	process.env.RECHENSCHAFT_RUECKMELDUNG_URL || 'https://rechenschaft.org/api/rueckmeldung.php';
@@ -83,6 +84,7 @@ export function systemdaten(
 	const huelle = desktopSystem();
 	const angaben: Record<string, string> = {
 		App: `Rechenschaft ${APP_VERSION}`,
+		...(APP_BAU && { Build: APP_BAU }),
 		...(huelle?.angaben ?? {
 			Betrieb: 'Entwicklung (Browser)',
 			Betriebssystem: `${platform()} ${release()}`,
@@ -117,6 +119,12 @@ export function vorschau(db: DB, firmaId: number, bisId?: number) {
 		eintraege: zeilen.length,
 		bis: zeilen.at(-1)?.id ?? 0
 	};
+}
+
+/** Eigener Text nach dem Filter, für die Vorschau vor dem Senden */
+export function anonymerText(db: DB, firmaId: number, e: { text: string; kontext: string }) {
+	const { anonym } = vorbereiten(db, firmaId);
+	return { text: anonym(e.text), kontext: anonym(e.kontext) };
 }
 
 function vorbereiten(db: DB, firmaId: number) {

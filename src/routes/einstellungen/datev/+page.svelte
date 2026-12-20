@@ -67,10 +67,12 @@
 			{#if data.fehlt.length}
 				<span class="text-sm text-amber-800">Für den Export fehlt: {data.fehlt.join(', ')}.</span>
 			{:else}
-				<a href={resolve(`euer/datev?jahr=${jahr}`)} download class="knopf-sekundaer"
-					>DATEV-Export {jahr} herunterladen</a
+				<a href={resolve(`euer/steuerberatung?jahr=${jahr}`)} class="knopf-sekundaer"
+					>Übergabe {jahr} vorbereiten</a
 				>
-				<span class="text-xs text-stone-500">Andere Jahre: auf der EÜR-Seite über „DATEV“.</span>
+				<span class="text-xs text-stone-500"
+					>Andere Jahre: auf der EÜR-Seite unter „Exportieren“.</span
+				>
 			{/if}
 		</div>
 	</section>

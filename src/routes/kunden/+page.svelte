@@ -108,7 +108,7 @@
 			</li>
 		{/each}
 	</ul>
-	<div class="hidden overflow-x-auto rounded-lg bg-white shadow-sm md:block">
+	<div class="relative hidden overflow-x-auto rounded-lg bg-white shadow-sm md:block">
 		<SpaltenStil tabelle="kunden" />
 		<table class="w-full text-left text-sm" data-tabelle="kunden">
 			<thead class="border-b border-stone-200 text-stone-500">

@@ -13,7 +13,16 @@ import { listeRechnungen } from './rechnungen';
 import { euerBericht, euerJahre } from './euer';
 import { datevBuchungen, leseDatevEinstellungen } from './datevExport';
 
+/**
+ * Stand der Berechnung von EÜR- und DATEV-Prüfsummen. Erhöhen, sobald eine Änderung am Programm aus
+ * denselben Daten andere Buchungen macht – sonst ließen sich ältere Sicherungen und Exporte nicht
+ * mehr einspielen. 2: Erlöse nach Steuersatz, Vorsteuerschlüssel bei Anlagen.
+ */
+const RECHENSTAND = 2;
+
 export interface Kennzahlen {
+	/** Fehlt bei Rechenstand 1 */
+	rechenstand?: number;
 	/** Zeilen je exportierter Tabelle */
 	zeilen: Record<string, number>;
 	/** Zahl der Dateien und SHA-256 über alle Datei-Prüfsummen (sortiert) */
@@ -53,12 +62,14 @@ export function kennzahlen(db: DB, firmaId: number): Kennzahlen {
 	for (const jahr of euerJahre(db, firmaId, new Date('2000-01-01'))) {
 		const b = datevBuchungen(db, firmaId, jahr, datevE).buchungen;
 		jahre[jahr] = {
+			// Ohne `quelle`: Kennungen der Datenbank gehören nicht zum Buchungsinhalt
 			euer: hash(euerBericht(db, firmaId, jahr).ergebnis),
-			datev: hash(b),
+			datev: hash(b.map(({ quelle: _quelle, ...buchung }) => buchung)),
 			datevCent: b.reduce((s, x) => s + x.cent, 0)
 		};
 	}
 	return {
+		rechenstand: RECHENSTAND,
 		zeilen,
 		dateien: { anzahl: hashes.length, pruefsumme: hash(hashes) },
 		offenePostenCent,
@@ -66,7 +77,10 @@ export function kennzahlen(db: DB, firmaId: number): Kennzahlen {
 	};
 }
 
-/** Abweichungen als lesbare Sätze (leer = alles gleich). */
+/**
+ * Abweichungen als lesbare Sätze (leer = alles gleich). Stammt `soll` aus einer Version, die EÜR und
+ * DATEV anders berechnet hat, zählen nur Zeilen, Dateien und offene Posten.
+ */
 export function vergleicheKennzahlen(soll: Kennzahlen, ist: Kennzahlen): string[] {
 	const a: string[] = [];
 	for (const [t, n] of Object.entries(soll.zeilen))
@@ -79,6 +93,7 @@ export function vergleicheKennzahlen(soll: Kennzahlen, ist: Kennzahlen): string[
 		a.push(
 			`Offene Posten: ${soll.offenePostenCent / 100} € erwartet, ${ist.offenePostenCent / 100} € vorhanden.`
 		);
+	if ((soll.rechenstand ?? 1) !== (ist.rechenstand ?? 1)) return a;
 	for (const [jahr, s] of Object.entries(soll.jahre)) {
 		const i = ist.jahre[jahr];
 		if (!i) a.push(`EÜR ${jahr} fehlt.`);

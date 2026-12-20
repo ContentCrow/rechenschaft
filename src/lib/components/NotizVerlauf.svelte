@@ -258,6 +258,7 @@
 				bind:value={text}
 				rows="3"
 				required
+				aria-label="Notiz"
 				placeholder="Telefonat, Treffen, Vereinbarung …"
 				class="{feld} mt-1"></textarea></label
 		>
@@ -278,6 +279,7 @@
 		<input
 			type="search"
 			bind:value={suche}
+			aria-label="Notizen durchsuchen"
 			placeholder="Notizen durchsuchen"
 			class="h-9 w-full rounded-md border-stone-300 text-sm sm:w-64"
 		/>

@@ -12,6 +12,7 @@
 		leerText = 'Alle Kunden',
 		platzhalter = 'Kunde suchen …',
 		klasse = 'h-10 w-full rounded-md border-stone-300 pr-8 text-sm',
+		beschriftung = 'Kunde',
 		beiWahl
 	}: {
 		kunden: { id: number; name: string; nummer: string }[];
@@ -20,6 +21,8 @@
 		leerText?: string;
 		platzhalter?: string;
 		klasse?: string;
+		/** Name des Feldes für Vorleseprogramme */
+		beschriftung?: string;
 		beiWahl?: (id: number | null) => void;
 	} = $props();
 
@@ -62,6 +65,7 @@
 		bind:wert={text}
 		platzhalter={wert ? platzhalter : leerText}
 		{klasse}
+		{beschriftung}
 		beiAuswahl={(o) => setze(o.id || null)}
 	/>
 	{#if name}<input type="hidden" {name} value={wert ?? ''} />{/if}

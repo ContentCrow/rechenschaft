@@ -7,7 +7,8 @@ import { erzeugeSshSchluessel, leseZielEingabe } from '#lib/server/sicherungsZie
 import {
 	bereiteWiederherstellungVor,
 	leseSchluessel,
-	listeGenerationen
+	listeGenerationen,
+	verwerfeWiederherstellung
 } from '#lib/server/wiederherstellung.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -23,13 +24,26 @@ const raeumeAuf = () => {
 	for (const [k, v] of sitzungen) if (Date.now() - v.zeit > 3_600_000) sitzungen.delete(k);
 };
 
-type Wiederherstellen = (hex: string) => { ok: boolean; fehler?: string };
+/** Anschluss der Desktop-Hülle (desktop/main.mjs) */
+type Wiederherstellen = {
+	hindernis: () => string | null;
+	uebernimm: (
+		hex: string,
+		info: {
+			schluesselPruefwert: string | null;
+			generation: string;
+			erstelltAm: string;
+			dateien: number;
+		}
+	) => { ok: boolean; fehler?: string };
+};
 const huelle = () =>
 	(globalThis as { __rechenschaftWiederherstellen?: Wiederherstellen })
 		.__rechenschaftWiederherstellen;
 
 export const load: PageServerLoad = () => ({
-	moeglich: resticProgramm() !== null && huelle() !== undefined
+	moeglich: resticProgramm() !== null && huelle() !== undefined,
+	hindernis: huelle()?.hindernis() ?? null
 });
 
 export const actions = {
@@ -92,6 +106,9 @@ export const actions = {
 		if (!s) return fail(400, { fehler: 'Die Sitzung ist abgelaufen – bitte erneut suchen.' });
 		const h = huelle();
 		if (!h) return fail(400, { fehler: 'Die Wiederherstellung gibt es nur in der Desktop-App.' });
+		// Vor dem Auspacken prüfen: Ohne Schlüsselbund wäre die ganze Arbeit umsonst
+		const hindernis = h.hindernis();
+		if (hindernis) return fail(400, { fehler: hindernis, token });
 		try {
 			const p = await bereiteWiederherstellungVor(
 				db,
@@ -101,8 +118,16 @@ export const actions = {
 				s.schluessel,
 				String(f.get('schnappschuss') ?? 'latest')
 			);
-			const r = h(s.schluessel);
-			if (!r.ok) return fail(400, { fehler: r.fehler ?? 'Der Schlüssel ließ sich nicht ablegen.' });
+			const r = h.uebernimm(s.schluessel, {
+				schluesselPruefwert: p.manifest.schluesselPruefwert,
+				generation: p.manifest.generation,
+				erstelltAm: p.manifest.erstelltAm,
+				dateien: p.dateien
+			});
+			if (!r.ok) {
+				verwerfeWiederherstellung(DATEN_VERZEICHNIS);
+				return fail(400, { fehler: r.fehler ?? 'Der Schlüssel ließ sich nicht ablegen.', token });
+			}
 			sitzungen.delete(token);
 			return { neustart: true, dateien: p.dateien, erstelltAm: p.manifest.erstelltAm };
 		} catch (e) {

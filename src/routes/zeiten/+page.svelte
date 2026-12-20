@@ -47,6 +47,7 @@
 				<KundenAuswahl
 					kunden={data.kunden}
 					wert={data.kundeId}
+					beschriftung="Nach Kunde filtern"
 					beiWahl={(id) =>
 						goto(mit('kunde', id ? String(id) : null), { replace: true, reset: false })}
 				/>

@@ -5,7 +5,7 @@
 	import { desktop } from '#lib/desktop.js';
 	import type { PageProps } from './$types';
 
-	let { form }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 	const w = $derived(form?.werte ?? {});
 	const feld = 'mt-1 w-full rounded-md border-stone-300';
 
@@ -36,6 +36,15 @@
 				die Nummern automatisch weitergezählt.
 			</p>
 		</div>
+		{#if data.wiederherstellungsFehler}
+			<div role="alert" class="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
+				<p class="font-medium">Die Wiederherstellung wurde nicht übernommen.</p>
+				<p class="mt-1">
+					{data.wiederherstellungsFehler} Deine Sicherung ist unverändert. Du kannst es gleich noch einmal
+					versuchen.
+				</p>
+			</div>
+		{/if}
 		<p class="rounded-md border border-stone-200 bg-stone-50 p-3 text-sm text-stone-700">
 			Neuer Rechner, Daten aus einer Rechenschaft-Sicherung?
 			<a

@@ -1,11 +1,12 @@
 // Datensicherung Ende zu Ende (S4, ADR 0003): Notfallblatt, Ordnerziel einrichten, sichern, und
 // nur mit Notfallblatt (PDF) und Archiv den Datenstand öffnen – ohne die App und ohne Schlüsselbund.
-// Zum Schluss: Sicherung vor dem Beenden in ein neues Ziel.
+// Dazu: Sicherung vor dem Beenden (gelungen und gescheitert) und ein beschädigter Stand bei der
+// Übernahme, nach dem die App zum vorherigen Bestand zurückkehren muss.
 // Läuft mit Electron und desktop/app, mit GEPACKT=1 gegen paket/win-unpacked.
 // Voraussetzung: node testbasis.mjs
 import { execFileSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -309,6 +310,49 @@ const beginn = Date.now();
 	void ergebnis;
 	await Promise.race([ende, new Promise((r) => setTimeout(r, 30_000))]);
 }
+
+// ------------------------------------------------------------------ Vorbereiteter Stand ist beschädigt
+// Kopie des Profils: Die Datenbank des Stands wird unbrauchbar gemacht. Der Start muss scheitern und
+// der nächste Start wieder den bisherigen (leeren) Bestand zeigen, mit Begründung.
+{
+	const defekt = join(AUSGABE, 'sicherung-defekt');
+	for (const teil of ['', '-profil']) {
+		rmSync(`${defekt}${teil}`, { recursive: true, force: true });
+		cpSync(`${frisch}${teil}`, `${defekt}${teil}`, { recursive: true });
+	}
+	writeFileSync(join(defekt, 'wiederherstellung-stand/rechenschaft.db'), Buffer.alloc(8192, 7));
+	const start = () =>
+		_electron.launch({
+			...holeProgramm(Boolean(process.env.GEPACKT)),
+			env: { ...frischEnv, RECHENSCHAFT_DATEN: defekt }
+		});
+	// Erster Start: scheitert und beendet sich (Neustart ist in der Prüfung ausgeschaltet)
+	try {
+		const a = await start();
+		await Promise.race([
+			new Promise((r) => a.process().once('exit', r)),
+			new Promise((r) => setTimeout(r, 30_000))
+		]);
+	} catch {
+		// beendet sich, bevor Playwright verbunden ist
+	}
+	const b = await start();
+	try {
+		const f = await b.firstWindow();
+		await f.waitForURL(/^app:\/\/rechenschaft\//);
+		await f.waitForLoadState('load');
+		pruefe(
+			new URL(f.url()).pathname === '/einrichtung',
+			`beschädigter Stand: zurück beim vorherigen Bestand (${f.url()})`
+		);
+		pruefe(
+			/nicht übernommen|fehlgeschlagen|gescheitert/i.test(await f.textContent('body')),
+			'die Einrichtung nennt die gescheiterte Wiederherstellung'
+		);
+	} finally {
+		await b.close();
+	}
+}
 {
 	const app3 = await _electron.launch({
 		...holeProgramm(Boolean(process.env.GEPACKT)),
@@ -337,8 +381,54 @@ const beginn = Date.now();
 			'Belege mit dem Schlüssel vom Blatt lesbar'
 		);
 		pruefe(seite.includes('E2E'), 'Sicherungsziele wiederhergestellt');
+
+		const generationen = () =>
+			new Set(
+				JSON.parse(resticCli(archiv1, passwort, ['snapshots', '--json']).toString()).map((s) =>
+					s.tags.find((t) => t.startsWith('gen:'))
+				)
+			).size;
+		const vorher = generationen();
+
+		// Ziel nicht erreichbar: Beenden fragt, statt den Fehler zu verschlucken
+		renameSync(archiv1, `${archiv1}-weg`);
+		const beende = async () => {
+			const dialog = app3.waitForEvent('window');
+			await app3.evaluate(({ app }) => void setTimeout(() => app.quit(), 50));
+			const d = await dialog;
+			await d.locator('#erneut').waitFor({ state: 'visible', timeout: 90_000 });
+			return d;
+		};
+		let d = await beende();
+		pruefe(!existsSync(archiv1), 'am fehlenden Ziel entsteht kein neues, leeres Archiv');
+		pruefe(
+			/E2E/.test(await d.textContent('#fehler')),
+			'gescheiterte Sicherung beim Beenden nennt das Ziel'
+		);
+		await d.screenshot({ path: join(AUSGABE, 'beenden-fehler.png') });
+		await d.click('#zurueck').catch(() => {});
+		await new Promise((r) => setTimeout(r, 500));
+		pruefe(
+			(await anfrage(f, '/kunden')).status === 200 &&
+				(await app3.evaluate(({ BrowserWindow }) =>
+					BrowserWindow.getAllWindows().some((w) => w.isVisible())
+				)),
+			'„Zurück“ führt wieder in die App'
+		);
+		// Ziel wieder da: „Erneut versuchen“ sichert und beendet
+		d = await beende();
+		renameSync(`${archiv1}-weg`, archiv1);
+		const ende = new Promise((r) => app3.process().once('exit', () => r(true)));
+		await d.click('#erneut').catch(() => {});
+		pruefe(
+			await Promise.race([ende, new Promise((r) => setTimeout(() => r(false), 90_000))]),
+			'„Erneut versuchen“ sichert und beendet die App'
+		);
+		const nachher = generationen();
+		pruefe(nachher === vorher + 1, `eine Generation mehr im Archiv (${vorher} → ${nachher})`);
 	} finally {
-		await app3.close();
+		if (existsSync(`${archiv1}-weg`)) renameSync(`${archiv1}-weg`, archiv1);
+		await app3.close().catch(() => {});
 	}
 	pruefe(
 		Date.now() - beginn < 60 * 60_000,

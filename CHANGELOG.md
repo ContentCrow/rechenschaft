@@ -2,6 +2,53 @@
 
 Versionen nach dem Muster `HAUPT.NEBEN.FEHLER`, Vorabversionen mit `-alpha.N` bzw. `-beta.N`.
 
+## Nächste Version
+
+**Geld und Übergabe**
+
+- Zahlungen: Ein doppelter Klick oder eine wiederholte Anfrage bucht nicht mehr zweimal. Ein Betrag
+  über dem offenen Rest und eine gleiche Zahlung am selben Tag werden vorher nachgefragt
+- DATEV: Erlöse nach Steuersatz getrennt (19 %, 7 %, steuerfrei), auch bei Teilzahlungen;
+  Vorsteuerschlüssel bei Anlagen; Belegnummern von Anlagen und Finanzierungen stehen im
+  Belegverzeichnis; Belege früherer Jahre werden mitgegeben, wenn die Zahlung ins Berichtsjahr fällt
+- Neue Seite „Übergabe an die Steuerberatung“: Umfang, fehlende Belege mit Links und offene Fragen vor
+  dem Download
+- E-Rechnungen: Zeichenreferenzen wie `&#252;` werden beim Einlesen aufgelöst
+
+**Datensicherung**
+
+- Datenstand und Export einer Sicherung stammen aus derselben eingefrorenen Kopie; der Export wird aus
+  dem Archiv zurückgelesen und geprüft
+- Ampel je Ziel. Eine fehlgeschlagene Probe macht rot, wird gemeldet und blockiert andere Ziele nicht
+- Wiederherstellung übersteht Stromausfall und Absturz an jeder Stelle: Die App setzt fort oder kehrt
+  zum vorherigen Bestand zurück
+- Fehlt das Archiv am Ziel (Laufwerk nicht angeschlossen, Ordner verschoben), meldet die App das, statt
+  stillschweigend ein neues, leeres anzulegen
+- Scheitert die Sicherung vor dem Beenden, fragt die App, statt sich einfach zu schließen
+- Offene Posten und Summen liegen nicht mehr unverschlüsselt im Arbeitsordner der Sicherung
+
+**Updates und Rückmeldung**
+
+- Die App sucht erst nach Updates, wenn du dich dafür entschieden hast; jede Version wird nur einmal
+  gemeldet; im Kanal „Stabil“ erscheinen keine Vorabversionen
+- „Fehler melden“ zeigt auch deinen eigenen Text so, wie er gesendet wird
+- Einstellungen → Updates nennt den Build des installierten Pakets
+
+**Bedienung**
+
+- Übersicht beginnt mit offenen Beträgen, Datensicherung und den häufigsten Aktionen
+- Rechnungsseite: Zahlungen und Verlauf haben genug Platz; „Entwurf löschen“ liegt im Menü
+- Listen, Rechnungs- und Angebotsseiten sowie der Rechnungseditor passen auch in schmale Fenster; Titel
+  und Aktionen in der Kopfzeile überlagern sich nicht mehr
+- Alle Eingabefelder haben Namen für Vorleseprogramme; die Auswahlliste sagt den markierten Eintrag an
+- EÜR: benannte Exporte in einem Menü statt einer Reihe von Symbolen
+
+**Technik**
+
+- Bibliotheken mit bekannten Sicherheitslücken aktualisiert (XML-Parser, Update-Prüfung, Bauwerkzeuge)
+- Release-Ablauf: Vorabversionen werden als solche gekennzeichnet, die Pakete auf Vollständigkeit,
+  Format, Größe und Prüfsumme geprüft; unter Windows laufen die Abnahmen vor dem Release
+
 ## 0.1.0-alpha.1 – erste Vorabversion
 
 - Pakete für Windows, macOS (Apple-Chip und Intel, Vorschau) und Linux (AppImage, .deb), gebaut in

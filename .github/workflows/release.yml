@@ -56,6 +56,20 @@ jobs:
           codesign -dv "$app" 2>&1 | grep -E '^(Identifier|Signature)='
           lipo -archs "$app/Contents/MacOS/Rechenschaft"
           file "$app/Contents/Resources/restic/restic"
+      # Das gepackte Programm muss die Abnahmen bestehen, sonst entsteht kein Release. Bisher nur
+      # unter Windows: programm.mjs kennt nur win-unpacked. macOS und Linux von Hand abnehmen.
+      - name: Abnahme des gepackten Programms (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        env:
+          GEPACKT: '1'
+        run: |
+          node desktop/werkzeug/testbasis.mjs
+          for pruefung in abnahme passwort uebernahme rueckmeldung sicherung; do
+            echo "::group::$pruefung"
+            node "desktop/werkzeug/$pruefung.mjs"
+            echo "::endgroup::"
+          done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: paket-${{ matrix.name }}
@@ -108,9 +122,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          # Vorabversion (v1.2.3-alpha.1, -beta.1): GitHub führt sie sonst als neueste stabile Version
+          VORAB: ${{ contains(github.ref_name, '-') && '--prerelease --latest=false' || '--latest' }}
         run: >
           gh release create "$TAG" release/dateien/*
-          --repo "$GITHUB_REPOSITORY" --draft --verify-tag
+          --repo "$GITHUB_REPOSITORY" --draft --verify-tag $VORAB
           --title "Rechenschaft ${TAG#v}" --notes-file release/versionshinweise.md
       - name: Probelauf hochladen
         if: github.ref_type != 'tag'

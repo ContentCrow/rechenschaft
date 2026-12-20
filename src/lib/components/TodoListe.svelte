@@ -118,7 +118,13 @@
 			}}
 		class="mt-4 flex flex-wrap items-center gap-2"
 	>
-		<input name="titel" required placeholder="Neues To-do" class="{feld} min-w-0 flex-1 basis-48" />
+		<input
+			name="titel"
+			required
+			aria-label="Neues To-do"
+			placeholder="Neues To-do"
+			class="{feld} min-w-0 flex-1 basis-48"
+		/>
 		<input type="date" name="faelligAm" class={feld} aria-label="Fällig am" />
 		<div class="flex w-full flex-wrap items-center justify-between gap-2">
 			<FarbAuswahl bind:wert={farbe} />

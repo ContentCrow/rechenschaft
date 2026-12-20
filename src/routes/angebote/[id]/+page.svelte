@@ -98,7 +98,7 @@
 </Kopfzeile>
 
 <main
-	class="grid grid-cols-[minmax(0,1fr)] gap-4 p-3 md:gap-6 md:p-6 xl:grid-cols-[auto_minmax(0,1fr)]"
+	class="grid grid-cols-[minmax(0,1fr)] gap-4 p-3 md:gap-6 md:p-6 xl:grid-cols-[minmax(0,1fr)_minmax(17.5rem,21.25rem)]"
 >
 	<div class="space-y-4">
 		{#if form && 'fehler' in form}<Hinweis art="fehler" text={String(form.fehler)} />{/if}

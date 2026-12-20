@@ -232,12 +232,16 @@ let id, nummer, pdf1;
 		const upd = await fenster.evaluate(async () => {
 			const a = window.rechenschaftDesktop.aktualisierung;
 			const vorher = await a.status();
+			await a.setzeKanal('stabil');
+			const stabil = await a.status();
 			await a.setzeKanal('beta');
-			return { vorher, nachher: await a.status() };
+			return { vorher, stabil, nachher: await a.status() };
 		});
 		pruefe(
 			/^\d+\.\d+\.\d+/.test(upd.vorher?.version ?? '') &&
-				upd.vorher.kanal === 'stabil' &&
+				// Ohne eigene Wahl: Vorabversionen hören auf „Beta“, stabile auf „Stabil“
+				upd.vorher.kanal === (upd.vorher.version.includes('-') ? 'beta' : 'stabil') &&
+				upd.stabil.kanal === 'stabil' &&
 				upd.nachher.kanal === 'beta',
 			`Updates: Version ${upd.vorher?.version}, Kanal umschaltbar`
 		);
@@ -245,19 +249,22 @@ let id, nummer, pdf1;
 			JSON.parse(readFileSync(join(daten, 'desktop.json'), 'utf8')).updateKanal === 'beta',
 			'Update-Kanal in desktop.json gespeichert'
 		);
-		// Automatische Suche abschaltbar (SignPath-Bedingung: Datenübertragung abschaltbar)
+		// Automatische Suche: ohne Entscheidung aus, danach an- und abschaltbar
 		const auto = await fenster.evaluate(async () => {
 			const a = window.rechenschaftDesktop.aktualisierung;
 			const vorher = (await a.status()).automatisch;
+			await a.setzeAutomatisch(true);
+			const an = (await a.status()).automatisch;
 			const ok = await a.setzeAutomatisch(false);
-			return { vorher, ok, nachher: (await a.status()).automatisch };
+			return { vorher, an, ok, nachher: (await a.status()).automatisch };
 		});
 		pruefe(
-			auto.vorher === true &&
+			auto.vorher === null &&
+				auto.an === true &&
 				auto.ok === true &&
 				auto.nachher === false &&
 				JSON.parse(readFileSync(join(daten, 'desktop.json'), 'utf8')).updatesPruefen === false,
-			'Automatische Update-Suche abschaltbar und in desktop.json gespeichert'
+			'Automatische Update-Suche erst nach Entscheidung, abschaltbar und in desktop.json gespeichert'
 		);
 
 		// Benachrichtigungen kommen als Systemmeldung (nicht per Web-Push)

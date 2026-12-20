@@ -190,6 +190,8 @@ export function euerBericht(db: DB, firmaId: number, jahr: number) {
 			rechnungId: z.rechnungId,
 			nummer: z.nummer,
 			rechnungsdatum: z.rechnungsdatum,
+			summeSteuerCent: z.summeSteuerCent,
+			summeBruttoCent: z.summeBruttoCent,
 			kunde: z.kunde ? kundenName(z.kunde) : '',
 			geschaetzt: z.notiz === ZAHLUNG_IMPORT_NOTIZ
 		}));

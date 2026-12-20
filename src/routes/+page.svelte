@@ -71,13 +71,31 @@
 
 {#snippet kachel(titel: string, wert: string, zusatz: string, href: ResolvedPathname)}
 	<a {href} class="block rounded-lg bg-white p-4 shadow-sm hover:ring-1 hover:ring-stone-300">
-		<span class="block text-xs font-medium tracking-wide text-stone-500 uppercase">{titel}</span>
+		<span
+			class="block text-xs font-medium tracking-wide wrap-break-word hyphens-auto text-stone-500 uppercase"
+			>{titel}</span
+		>
 		<span class="mt-1 block text-2xl font-semibold tabular-nums">{wert}</span>
 		{#if zusatz}<span class="mt-0.5 block text-xs text-stone-500">{zusatz}</span>{/if}
 	</a>
 {/snippet}
 
-<Kopfzeile titel="Übersicht" />
+<Kopfzeile titel="Übersicht">
+	{#snippet aktionen()}
+		<a
+			href={resolve('/ausgaben/neu')}
+			class="flex items-center gap-2 rounded-full border border-stone-300 px-4 py-2 text-sm font-medium text-stone-800 hover:bg-stone-50 max-sm:px-2.5"
+			><Icon name="plus" klasse="size-4" /><span class="max-sm:sr-only">Ausgabe erfassen</span></a
+		>
+		<form method="POST" action="{resolve('/rechnungen')}?/neu">
+			<button
+				class="flex items-center gap-2 rounded-full bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 max-sm:px-2.5"
+				><Icon name="plus" klasse="size-4" /><span class="max-sm:sr-only">Rechnung erstellen</span
+				></button
+			>
+		</form>
+	{/snippet}
+</Kopfzeile>
 <main class="mx-auto max-w-6xl space-y-4 p-3 md:p-6">
 	{#if page.url.searchParams.has('importiert')}
 		<p class="rounded-lg bg-teal-50 p-4 text-sm text-teal-900">
@@ -86,7 +104,68 @@
 		</p>
 	{/if}
 
-	<!-- 1. Zeiterfassung -->
+	<!-- 1. Stand heute: was offen ist und was zu tun ist -->
+	<section>
+		<h2 class="mb-2 ueberschrift-abschnitt">
+			Stand heute
+			{#if k.ku}<InfoTipp
+					text="Kleinunternehmergrenze nach meinem Stand (§ 19 UStG ab 2025): Vorjahresumsatz bis 25.000 €, im laufenden Jahr bis 100.000 €. Grundlage sind die Zahlungseingänge laut EÜR – im Zweifel mit der Steuerberatung klären."
+				/>{/if}
+		</h2>
+
+		<div class="grid grid-cols-2 gap-3 lg:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
+			{@render kachel(
+				'Offene Rechnungen',
+				formatEuro(k.offenCent),
+				k.ueberfaellig
+					? `${k.offenAnzahl} offen · ⚠ ${k.ueberfaellig} überfällig (${formatEuro(k.ueberfaelligCent)})`
+					: `${k.offenAnzahl} offen, nichts überfällig`,
+				resolve('/rechnungen?status=offen')
+			)}
+			{#if data.sicherung}
+				{@render kachel(
+					'Datensicherung',
+					data.sicherung.zuletzt
+						? wann(data.sicherung.zuletzt)
+						: data.sicherung.ziele
+							? 'Noch nie'
+							: 'Einrichten',
+					`${data.sicherung.farbe === 'gruen' ? '✓' : '⚠'} ${data.sicherung.text}`,
+					resolve('/einstellungen/datensicherung')
+				)}
+			{/if}
+			{#if m.angebote}
+				{@render kachel(
+					'Offene Angebote',
+					formatEuro(k.angeboteOffenCent),
+					`${k.angeboteOffenAnzahl} offen${k.angeboteAbgelaufen ? ` · ${k.angeboteAbgelaufen} abgelaufen` : ''}`,
+					resolve('/angebote?status=offen')
+				)}
+			{/if}
+			{#if m.zeiten}
+				{@render kachel(
+					'Zeit diesen Monat',
+					`${formatDauer(k.minutenMonat)} Std.`,
+					'abgerechnete bzw. erfasste Zeit',
+					resolve('/zeiten')
+				)}
+			{/if}
+			{#if k.ku}
+				{@render kachel(
+					'Kleinunternehmer\u00ADgrenze',
+					`${Math.round(k.ku.anteilAnVorjahresgrenze * 100)} %`,
+					k.ku.stufe === 'gruen'
+						? '✓ von 25.000 € – im Rahmen'
+						: k.ku.stufe === 'gelb'
+							? '⚠ von 25.000 € – Grenze im Blick behalten'
+							: '⚠ Grenze überschritten – bitte prüfen',
+					resolve('/euer')
+				)}
+			{/if}
+		</div>
+	</section>
+
+	<!-- 2. Zeiterfassung -->
 	{#if m.zeiten}
 		<ZeitErfassung kunden={data.kunden} fehler={fehlerVon('zeit')} />
 		{#if data.kontingentListe.length}
@@ -111,7 +190,7 @@
 	{/if}
 
 	{#if m.todos}
-		<!-- 2. To-dos -->
+		<!-- 3. To-dos -->
 		<section class="rounded-lg bg-white p-4 shadow-sm md:p-6">
 			<div class="flex items-baseline justify-between gap-3">
 				<h2 class="ueberschrift-abschnitt">
@@ -169,7 +248,7 @@
 	{/if}
 
 	{#if m.notizen}
-		<!-- 3. Letzte Notizen -->
+		<!-- 4. Letzte Notizen -->
 		<NotizVerlauf
 			titel="Letzte Notizen"
 			alleLink="/notizen"
@@ -180,7 +259,7 @@
 		/>
 	{/if}
 
-	<!-- 4. Kennzahlen je Zeitraum -->
+	<!-- 5. Kennzahlen je Zeitraum -->
 	<section class="rounded-lg bg-white p-4 shadow-sm md:p-6">
 		<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
 			<h2 class="ueberschrift-abschnitt">
@@ -267,52 +346,6 @@
 				markiert={z.art === 'jahr' ? [] : z.monate}
 				monatsLink={(m) => zeitraumLink('monat', `${z.jahr}-${m}`)}
 			/>
-		</div>
-	</section>
-
-	<!-- 5. Stand heute -->
-	<section>
-		<h2 class="mb-2 ueberschrift-abschnitt">
-			Stand heute
-			{#if k.ku}<InfoTipp
-					text="Kleinunternehmergrenze nach meinem Stand (§ 19 UStG ab 2025): Vorjahresumsatz bis 25.000 €, im laufenden Jahr bis 100.000 €. Grundlage sind die Zahlungseingänge laut EÜR – im Zweifel mit der Steuerberatung klären."
-				/>{/if}
-		</h2>
-		<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-			{@render kachel(
-				'Offene Rechnungen',
-				formatEuro(k.offenCent),
-				`${k.offenAnzahl} offen${k.ueberfaellig ? ` · ⚠ ${k.ueberfaellig} überfällig` : ''}`,
-				resolve('/rechnungen?status=offen')
-			)}
-			{#if m.angebote}
-				{@render kachel(
-					'Offene Angebote',
-					formatEuro(k.angeboteOffenCent),
-					`${k.angeboteOffenAnzahl} offen${k.angeboteAbgelaufen ? ` · ${k.angeboteAbgelaufen} abgelaufen` : ''}`,
-					resolve('/angebote?status=offen')
-				)}
-			{/if}
-			{#if m.zeiten}
-				{@render kachel(
-					'Zeit diesen Monat',
-					`${formatDauer(k.minutenMonat)} Std.`,
-					'abgerechnete bzw. erfasste Zeit',
-					resolve('/zeiten')
-				)}
-			{/if}
-			{#if k.ku}
-				{@render kachel(
-					'Kleinunternehmergrenze',
-					`${Math.round(k.ku.anteilAnVorjahresgrenze * 100)} %`,
-					k.ku.stufe === 'gruen'
-						? '✓ von 25.000 € – im Rahmen'
-						: k.ku.stufe === 'gelb'
-							? '⚠ von 25.000 € – Grenze im Blick behalten'
-							: '⚠ Grenze überschritten – bitte prüfen',
-					resolve('/euer')
-				)}
-			{/if}
 		</div>
 	</section>
 

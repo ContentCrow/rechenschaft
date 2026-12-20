@@ -32,6 +32,28 @@ const LISTEN = new Set([
 	'TaxTotalAmount'
 ]);
 
+const XML_NAMEN: Record<string, string> = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
+/** Zeichen, die XML 1.0 erlaubt (ohne Steuerzeichen und Ersatzzeichen-Hälften) */
+const xmlZeichen = (n: number) =>
+	n === 9 || n === 10 || n === 13 || (n >= 0x20 && n <= 0xd7ff) || (n >= 0xe000 && n <= 0x10ffff);
+
+/**
+ * Entitäten in einem Durchgang lesen: die fünf aus XML und Zeichenreferenzen (&#228; und &#xE4;).
+ * Der Parser liest Zeichenreferenzen von sich aus nicht, dann stünde „M&#252;ller“ im Beleg.
+ * Eigene Entitäten gibt es nicht, weil DOCTYPE abgelehnt wird.
+ */
+const leseEntitaeten = (text: string) =>
+	text.includes('&')
+		? text.replace(
+				/&(?:#(\d{1,7})|#x([\da-f]{1,6})|(lt|gt|amp|quot|apos));/gi,
+				(alles, dez, hex, name) => {
+					if (name) return XML_NAMEN[name] ?? alles;
+					const n = dez ? Number(dez) : parseInt(hex, 16);
+					return xmlZeichen(n) ? String.fromCodePoint(n) : alles;
+				}
+			)
+		: text;
+
 const parser = new XMLParser({
 	ignoreAttributes: false,
 	attributeNamePrefix: '@',
@@ -40,7 +62,13 @@ const parser = new XMLParser({
 	parseAttributeValue: false,
 	trimValues: true,
 	processEntities: true,
-	htmlEntities: false,
+	entityDecoder: {
+		decode: leseEntitaeten,
+		reset: () => {},
+		setXmlVersion: () => {},
+		addInputEntities: () => {},
+		setExternalEntities: () => {}
+	},
 	isArray: (name) => LISTEN.has(name)
 });
 

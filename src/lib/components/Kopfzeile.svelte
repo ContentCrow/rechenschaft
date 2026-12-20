@@ -72,16 +72,17 @@
 
 <!--
 	Mobil: eine kompakte Zeile (Menü · Zurück · Titel · Suche); passen die Aktionen nicht daneben,
-	rutschen sie in eine eigene, waagrecht scrollbare Zeile. Ab md wie bisher.
+	rutschen sie in eine eigene, waagrecht scrollbare Zeile. Ab md stehen sie rechts daneben oder, wenn
+	der Titel sonst zu wenig Platz hätte, in einer zweiten Zeile.
 -->
 <header
-	class="sticky top-0 z-10 flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-stone-200 bg-white px-2 py-2 md:min-h-16 md:flex-nowrap md:gap-4 md:px-6 md:py-3 print:static"
+	class="sticky top-0 z-10 flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-stone-200 bg-white px-2 py-2 md:min-h-16 md:gap-x-4 md:px-6 md:py-3 print:static"
 >
 	<!-- Detailseiten (mit Zurück) haben meist mehrere Aktionen: Titel mobil immer in voller Breite -->
 	<div
-		class="flex min-w-0 flex-1 items-center gap-1 md:basis-auto md:gap-4 {kruemel.length
-			? 'basis-full'
-			: 'basis-48'}"
+		class="flex min-w-0 flex-1 items-center gap-1 md:gap-4 {kruemel.length
+			? 'basis-full md:basis-96'
+			: 'basis-48 md:basis-64'}"
 	>
 		{#if layout}
 			<button
@@ -143,7 +144,7 @@
 	</div>
 	{#if aktionen}
 		<div
-			class="-mx-2 flex max-w-[calc(100%+1rem)] items-center gap-2 overflow-x-auto px-2 whitespace-nowrap *:shrink-0 md:mx-0 md:max-w-none md:overflow-visible md:px-0"
+			class="-mx-2 flex max-w-[calc(100%+1rem)] items-center gap-2 overflow-x-auto px-2 whitespace-nowrap *:shrink-0 md:mx-0 md:ml-auto md:max-w-full md:flex-wrap md:overflow-visible md:px-0"
 		>
 			{@render aktionen()}
 		</div>

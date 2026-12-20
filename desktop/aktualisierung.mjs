@@ -1,59 +1,121 @@
 // Updates der Desktop-App über GitHub-Releases (electron-updater), Kanäle „stabil“ und „beta“.
 // Prüft kurz nach dem Start und dann alle 6 Stunden. Nur im installierten Programm aktiv.
-// Die automatische Suche lässt sich abschalten (`updatesPruefen: false` in desktop.json; Einrichtung
-// und Einstellungen → Updates): Sie fragt bei GitHub an, und das soll niemand ungefragt hinnehmen
-// müssen. „Jetzt suchen“ geht auch dann, weil es bewusst ausgelöst wird.
+// Die automatische Suche fragt bei GitHub an. Das soll niemand ungefragt hinnehmen müssen, deshalb gibt
+// es drei Zustände (`updatesPruefen` in desktop.json): an, aus und noch nicht entschieden. Ohne
+// Entscheidung sucht die App nicht von selbst (Einrichtung, sonst UpdateFrage.svelte). „Jetzt suchen“
+// geht immer, weil es bewusst ausgelöst wird.
 //
 // Bis die Pakete signiert sind und die App die Herkunft unabhängig vom Release-Hosting prüft (S6),
 // MELDET sie neue Versionen nur – mit Link zur Download-Seite. Sie lädt und installiert nichts
 // selbst (ADR 0011): Wer den Release-Kanal kontrolliert, könnte sonst Installer und Prüfsumme
 // gemeinsam austauschen, und die App würde sie beim Beenden ausführen.
-import { app, ipcMain } from 'electron';
-import updaterPaket from 'electron-updater';
+//
+// Ohne Electron-Import: app, ipcMain und autoUpdater kommen von außen (main.mjs), damit sich der
+// Ablauf ohne Netz testen lässt (src/lib/server/aktualisierung.spec.ts).
 
-const { autoUpdater } = updaterPaket;
 const ERSTE_PRUEFUNG_MS = 60_000;
 const ABSTAND_MS = 6 * 60 * 60 * 1000;
 /** Erst mit Signaturprüfung (S6) einschalten – siehe ADR 0011 */
 const AUTOMATISCH_INSTALLIEREN = false;
-/** Download-Seite einer Version (öffentliches Repo, ADR 0009) */
+/** Download-Seite einer Version (öffentliches Repo, ADR 0009) @param {string} version */
 export const releaseSeite = (version) =>
 	`https://github.com/ContentCrow/rechenschaft/releases/tag/v${version}`;
 
 /** @typedef {'stabil' | 'beta'} Kanal */
 
+/** Vorabversion nach SemVer: 0.2.0-beta.1, aber nicht 0.2.0+7 @param {string} version */
+export const istVorab = (version) => String(version).split('+')[0].includes('-');
+
 /**
- * @param {{ lese: () => Record<string, unknown>, schreibe: (teil: Record<string, unknown>) => void,
- *   vonEigenerSeite: (ereignis: Electron.IpcMainInvokeEvent) => boolean,
+ * Ohne eigene Wahl: Wer eine Vorabversion testet, erfährt auch von der nächsten
+ * @param {{ updateKanal?: unknown }} einstellungen @param {string} version @returns {Kanal}
+ */
+export const gewaehlterKanal = ({ updateKanal }, version) =>
+	updateKanal === 'stabil' || updateKanal === 'beta'
+		? updateKanal
+		: istVorab(version)
+			? 'beta'
+			: 'stabil';
+
+/**
+ * „Noch kein stabiles Release“ ist kein Fehler: GitHub leitet /releases/latest dann auf die Übersicht
+ * um oder antwortet mit 404/406. Netz- und Serverfehler bleiben Fehler.
+ * @param {any} e
+ */
+export function keinStabilesRelease(e) {
+	const text = String(e?.message ?? e);
+	if (/net::ERR|ENOTFOUND|ECONN|ETIMEDOUT|EAI_AGAIN|HttpError: (5|403|429)/.test(text))
+		return false;
+	return /ensure a production release exists|No published versions/.test(text);
+}
+
+/**
+ * @param {{ app: { isPackaged: boolean, getVersion: () => string },
+ *   ipcMain: { handle: (kanal: string, fn: (...a: any[]) => unknown) => void }, autoUpdater: any,
+ *   lese: () => Record<string, unknown>, schreibe: (teil: Record<string, unknown>) => void,
+ *   vonEigenerSeite: (ereignis: any) => boolean,
  *   protokolliere?: (eintrag: { quelle: string, meldung: string }) => void }} umgebung
  */
 export function starteAktualisierung({
+	app,
+	ipcMain,
+	autoUpdater,
 	lese,
 	schreibe,
 	vonEigenerSeite,
 	protokolliere = () => {}
 }) {
+	const melde = (/** @type {{ titel: string, text: string, url: string }} */ m) =>
+		/** @type {{ __rechenschaftMelde?: (m: object) => void }} */ (globalThis).__rechenschaftMelde?.(
+			m
+		);
 	const aktiv = app.isPackaged && !process.env.RECHENSCHAFT_KEINE_UPDATES;
-	/** @type {{ art: string, version?: string, fortschritt?: number, fehler?: string, geprueftAm?: string }} */
+	const version = app.getVersion();
+	/** @type {{ art: string, version?: string, url?: string, fortschritt?: number, fehler?: string, geprueftAm?: string }} */
 	let zustand = { art: aktiv ? 'bereit' : 'aus' };
-	const kanal = () => (lese().updateKanal === 'beta' ? 'beta' : 'stabil');
-	const automatisch = () => lese().updatesPruefen !== false;
+	const kanal = () => gewaehlterKanal(lese(), version);
+	/** true, false oder null (noch nicht entschieden) */
+	const automatisch = () =>
+		typeof lese().updatesPruefen === 'boolean' ? lese().updatesPruefen : null;
 
 	const stelleKanalEin = () => {
 		const beta = kanal() === 'beta';
-		autoUpdater.channel = beta ? 'beta' : 'latest';
+		// „alpha“ bekommt Alpha, Beta und Stabil, „beta“ überspringt Alphas: nur wer eine Alpha testet
+		autoUpdater.channel = !beta ? 'latest' : /-alpha\b/.test(version) ? 'alpha' : 'beta';
 		autoUpdater.allowPrerelease = beta;
 		// Zurück auf „stabil“ nur mit der nächsten stabilen Version, kein Rückbau
 		autoUpdater.allowDowngrade = false;
+	};
+
+	const jetzt = () => new Date().toISOString();
+	const gescheitert = (/** @type {unknown} */ e) => {
+		if (kanal() === 'stabil' && keinStabilesRelease(e)) {
+			zustand = { art: 'keine-stabile', geprueftAm: jetzt() };
+			return;
+		}
+		zustand = { art: 'fehler', fehler: kurz(e) };
+		protokolliere({ quelle: 'aktualisierung', meldung: kurz(e) });
 	};
 
 	const suche = async () => {
 		if (!aktiv || ['sucht', 'laedt'].includes(zustand.art)) return;
 		try {
 			await autoUpdater.checkForUpdates();
-		} catch (e) {
-			zustand = { art: 'fehler', fehler: kurz(e) };
+		} catch {
+			// Das Ereignis „error“ hat den Zustand schon gesetzt
 		}
+	};
+
+	/** Jede Version je Kanal nur einmal melden, auch über Neustarts hinweg */
+	const meldeEinmal = (/** @type {string} */ neu) => {
+		const kennung = `${kanal()}:${neu}`;
+		if (lese().updateGemeldet === kennung) return;
+		schreibe({ updateGemeldet: kennung });
+		melde({
+			titel: 'Neue Version verfügbar',
+			text: `Rechenschaft ${neu} kann heruntergeladen werden.`,
+			url: '/einstellungen/updates'
+		});
 	};
 
 	if (aktiv) {
@@ -64,52 +126,50 @@ export function starteAktualisierung({
 		autoUpdater.on('checking-for-update', () => (zustand = { art: 'sucht' }));
 		autoUpdater.on(
 			'update-not-available',
-			() => (zustand = { art: 'aktuell', geprueftAm: new Date().toISOString() })
+			() => (zustand = { art: 'aktuell', geprueftAm: jetzt() })
 		);
-		autoUpdater.on('update-available', (i) => {
+		autoUpdater.on('update-available', (/** @type {{ version: string }} */ i) => {
+			// Ein falsch gekennzeichnetes Release darf niemanden im stabilen Kanal auf eine Vorabversion holen
+			if (kanal() === 'stabil' && istVorab(i.version)) {
+				zustand = { art: 'keine-stabile', geprueftAm: jetzt() };
+				return;
+			}
 			if (AUTOMATISCH_INSTALLIEREN) {
 				zustand = { art: 'laedt', version: i.version, fortschritt: 0 };
 				return;
 			}
-			const schonGemeldet = zustand.art === 'verfuegbar' && zustand.version === i.version;
 			zustand = { art: 'verfuegbar', version: i.version, url: releaseSeite(i.version) };
-			if (!schonGemeldet)
-				globalThis.__rechenschaftMelde?.({
-					titel: 'Neue Version verfügbar',
-					text: `Rechenschaft ${i.version} kann heruntergeladen werden.`,
-					url: '/einstellungen/updates'
-				});
+			meldeEinmal(i.version);
 		});
 		autoUpdater.on(
 			'download-progress',
-			(p) => (zustand = { ...zustand, art: 'laedt', fortschritt: Math.round(p.percent) })
+			(/** @type {{ percent: number }} */ p) =>
+				(zustand = { ...zustand, art: 'laedt', fortschritt: Math.round(p.percent) })
 		);
-		autoUpdater.on('update-downloaded', (i) => {
+		autoUpdater.on('update-downloaded', (/** @type {{ version: string }} */ i) => {
 			zustand = { art: 'heruntergeladen', version: i.version };
-			globalThis.__rechenschaftMelde?.({
+			melde({
 				titel: 'Update bereit',
 				text: `Rechenschaft ${i.version} wird beim Beenden installiert.`,
 				url: '/einstellungen/updates'
 			});
 		});
-		autoUpdater.on('error', (e) => {
-			zustand = { art: 'fehler', fehler: kurz(e) };
-			protokolliere({ quelle: 'aktualisierung', meldung: kurz(e) });
-		});
-		const vonSelbst = () => automatisch() && suche();
+		autoUpdater.on('error', gescheitert);
+		const vonSelbst = () => automatisch() === true && suche();
 		setTimeout(vonSelbst, ERSTE_PRUEFUNG_MS).unref?.();
 		setInterval(vonSelbst, ABSTAND_MS).unref?.();
 	}
 
 	ipcMain.handle('aktualisierung:status', (ereignis) =>
 		vonEigenerSeite(ereignis)
-			? { aktiv, version: app.getVersion(), kanal: kanal(), automatisch: automatisch(), zustand }
+			? { aktiv, version, kanal: kanal(), automatisch: automatisch(), zustand }
 			: null
 	);
 	ipcMain.handle('aktualisierung:automatisch', async (ereignis, an) => {
 		if (!vonEigenerSeite(ereignis) || typeof an !== 'boolean') return false;
 		schreibe({ updatesPruefen: an });
-		if (aktiv && an) await suche();
+		// Nicht abwarten: Ohne Netz hinge sonst die Einrichtung an der Suche
+		if (aktiv && an) void suche();
 		return true;
 	});
 	ipcMain.handle('aktualisierung:kanal', async (ereignis, neu) => {
@@ -132,7 +192,7 @@ export function starteAktualisierung({
 	});
 }
 
-/** Fehlermeldung ohne Stapel und ohne Pfade/URLs mit Benutzernamen, für die Anzeige */
+/** Fehlermeldung ohne Stapel und ohne Pfade/URLs mit Benutzernamen, für die Anzeige @param {any} e */
 function kurz(e) {
 	const text = String(e?.message ?? e).split('\n')[0];
 	return text.length > 200 ? `${text.slice(0, 200)} …` : text;

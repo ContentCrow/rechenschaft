@@ -1,0 +1,6 @@
+# Einheitliche Zeilenenden im Repo und im Arbeitsordner, auch unter Windows (Prettier erwartet LF)
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.pdf binary
+*.woff2 binary

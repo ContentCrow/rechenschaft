@@ -1,12 +1,14 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.js';
 import { istEingerichtet, richteEin } from '#lib/server/einrichtung.js';
+import { DATEN_VERZEICHNIS } from '#lib/server/datenVerzeichnis.js';
+import { wiederherstellungsFehler } from '#lib/server/wiederherstellung.js';
 import { istIsoDatum } from '#lib/domain/datum.js';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = () => {
 	if (istEingerichtet(db)) redirect(303, '/');
-	return {};
+	return { wiederherstellungsFehler: wiederherstellungsFehler(DATEN_VERZEICHNIS)?.grund ?? null };
 };
 
 export const actions = {

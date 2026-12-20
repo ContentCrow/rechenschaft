@@ -21,6 +21,26 @@
 	let sendet = $state(false);
 	const gesendet = $derived(form && 'gesendet' in form && form.gesendet === data.art);
 	const karte = 'rounded-lg bg-white p-4 shadow-sm md:p-6';
+
+	// Vorschau des eigenen Textes nach dem Filter, solange der Bereich offen ist
+	let formular = $state<HTMLFormElement>();
+	let vorschauOffen = $state(false);
+	let eigenerText = $state<{ text: string; kontext: string } | null>(null);
+	let takt: ReturnType<typeof setTimeout> | undefined;
+	function aktualisiereVorschau(warten = 400) {
+		if (!vorschauOffen) return;
+		clearTimeout(takt);
+		takt = setTimeout(async () => {
+			if (!formular) return;
+			const f = new FormData(formular);
+			const antwort = await fetch(resolve('/rueckmeldung/vorschau'), {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ text: f.get('text'), kontext: f.get('kontext') })
+			}).catch(() => null);
+			eigenerText = antwort?.ok ? await antwort.json() : null;
+		}, warten);
+	}
 </script>
 
 <svelte:head
@@ -49,12 +69,12 @@
 		{#if gesendet}
 			<section class={karte} role="status">
 				<h2 class="flex items-center gap-2 ueberschrift-abschnitt">
-					<Icon name="haken" klasse="size-5 text-teal-700" />Danke, ist angekommen!
+					<Icon name="haken" klasse="size-5 text-teal-700" />Danke, wir haben es angenommen
 				</h2>
 				<p class="mt-2 text-normal">
 					{fehler
-						? 'Deine Fehlermeldung ist unterwegs. Wir schauen sie uns an; wenn du eine E-Mail-Adresse angegeben hast, melden wir uns bei Rückfragen.'
-						: 'Dein Vorschlag ist unterwegs. Wir lesen jeden Vorschlag; wenn du eine E-Mail-Adresse angegeben hast, melden wir uns bei Rückfragen.'}
+						? 'Deine Fehlermeldung geht jetzt per E-Mail an das Projekt. Wir schauen sie uns an; wenn du eine E-Mail-Adresse angegeben hast, melden wir uns bei Rückfragen.'
+						: 'Dein Vorschlag geht jetzt per E-Mail an das Projekt. Wir lesen jeden Vorschlag; wenn du eine E-Mail-Adresse angegeben hast, melden wir uns bei Rückfragen.'}
 				</p>
 				<a href={resolve(`rueckmeldung?art=${data.art}`)} class="mt-4 knopf-sekundaer"
 					>Noch eine Rückmeldung</a
@@ -65,6 +85,8 @@
 				method="POST"
 				action="?/senden&art={data.art}"
 				class="{karte} space-y-4"
+				bind:this={formular}
+				oninput={() => aktualisiereVorschau()}
 				use:enhance={() => {
 					sendet = true;
 					return async ({ update }) => {
@@ -152,15 +174,11 @@
 						</label>
 						<details class="mt-2 text-sm">
 							<summary class="cursor-pointer text-teal-700 hover:underline"
-								>Genau ansehen, was gesendet wird</summary
+								>Protokoll und Systemdaten ansehen</summary
 							>
 							<p class="mt-2 text-hinweis">
-								Namen, Anschriften, E-Mail-Adressen, Telefonnummern, Steuer- und Bankdaten aus
-								deinen Stammdaten und Kunden sowie dein Benutzername auf diesem Rechner werden vor
-								dem Senden ersetzt – auch in deinem eigenen Text. Rechnungen und Belege werden nicht
-								angehängt. Fehlertexte können trotzdem einzelne Angaben enthalten, die der Filter
-								nicht erkennt (z. B. einen Betrag) – bitte das Protokoll unten kurz durchsehen oder
-								den Haken entfernen.
+								Fehlertexte können einzelne Angaben enthalten, die der Filter nicht erkennt (z. B.
+								einen Betrag). Sieh das Protokoll kurz durch oder entferne den Haken.
 							</p>
 							<dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
 								{#each Object.entries(data.vorschau.system) as [k, v] (k)}
@@ -174,6 +192,35 @@
 						</details>
 					</div>
 				{/if}
+
+				<div class="rounded-md border border-stone-200 p-3 text-sm">
+					<p class="text-stone-700">
+						<strong>Bitte prüfe deinen Text und entferne vertrauliche Angaben.</strong>
+						Bekannte Namen, Anschriften, Kontakt-, Steuer- und Bankdaten ersetzt Rechenschaft vor dem
+						Senden. Was der Filter nicht kennt, zum Beispiel neue Namen oder Beträge, bleibt stehen. Rechnungen
+						und Belege werden nicht angehängt.
+					</p>
+					<details
+						class="mt-2"
+						ontoggle={(e) => {
+							vorschauOffen = e.currentTarget.open;
+							aktualisiereVorschau(0);
+						}}
+					>
+						<summary class="cursor-pointer text-teal-700 hover:underline"
+							>Meinen Text so ansehen, wie er gesendet wird</summary
+						>
+						<div
+							class="mt-2 max-h-60 space-y-2 overflow-auto rounded-md bg-stone-100 p-3 whitespace-pre-wrap text-stone-800"
+							aria-live="polite"
+						>
+							{#if eigenerText?.text || eigenerText?.kontext}
+								{#if eigenerText.text}<p>{eigenerText.text}</p>{/if}
+								{#if eigenerText.kontext}<p>{eigenerText.kontext}</p>{/if}
+							{:else}<p class="text-stone-500">Noch kein Text eingegeben.</p>{/if}
+						</div>
+					</details>
+				</div>
 
 				<div class="flex flex-wrap items-center gap-3">
 					<button class="knopf-primaer" disabled={sendet}>

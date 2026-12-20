@@ -15,7 +15,11 @@ import {
 	sicherungVorBeendenNoetig,
 	starteSicherungsZeitplan
 } from '#lib/server/sicherung.js';
-import { faelligeProbe, pruefeZiel } from '#lib/server/wiederherstellung.js';
+import {
+	brichProbenAb,
+	fuehreFaelligeProbeDurch,
+	raeumeSicherungsResteAuf
+} from '#lib/server/wiederherstellung.js';
 import { fehlertext, protokolliere, type Eintrag } from '#lib/server/protokoll.js';
 
 // Fehler aus Hauptprozess, Oberfläche und Updater (desktop/main.mjs) ins Fehlerprotokoll
@@ -25,6 +29,8 @@ import { fehlertext, protokolliere, type Eintrag } from '#lib/server/protokoll.j
 raeumeUebernahmeReste(DATEN_VERZEICHNIS);
 // Hochgeladene Importdateien (Klartext) überleben keinen Neustart
 raeumeImportOrdnerAuf(DATEN_VERZEICHNIS, 0);
+// Arbeitsordner einer abgebrochenen Sicherung, Probe oder Wiederherstellung
+raeumeSicherungsResteAuf(DATEN_VERZEICHNIS);
 // Desktop: noch unverschlüsselte Dateien umstellen (ohne Datenschlüssel geschieht nichts)
 const umgestellt = verschluesseleBestand(DATEN_VERZEICHNIS);
 if (umgestellt) console.log(`${umgestellt} Dateien verschlüsselt`);
@@ -36,8 +42,7 @@ starteBenachrichtigungen(db);
 const firmaDerApp = () => desktopNutzer(db)?.firmaId ?? null;
 starteSicherungsZeitplan(db, DATEN_VERZEICHNIS, firmaDerApp, async () => {
 	// Monatliche Wiederherstellungsprobe, wenn keine Sicherung ansteht
-	const ziel = faelligeProbe(db);
-	if (ziel) await pruefeZiel(db, DATEN_VERZEICHNIS, ziel.id);
+	await fuehreFaelligeProbeDurch(db, DATEN_VERZEICHNIS);
 });
 (
 	globalThis as {
@@ -48,7 +53,11 @@ starteSicherungsZeitplan(db, DATEN_VERZEICHNIS, firmaDerApp, async () => {
 	}
 ).__rechenschaftSicherungVorBeenden = {
 	noetig: () => firmaDerApp() !== null && sicherungVorBeendenNoetig(db),
-	starte: () => sichere(db, DATEN_VERZEICHNIS, firmaDerApp()!)
+	starte: () => {
+		// Eine Probe kann warten, die Sicherung vor dem Beenden nicht
+		brichProbenAb();
+		return sichere(db, DATEN_VERZEICHNIS, firmaDerApp()!);
+	}
 };
 
 const passt = (pfad: string, liste: string[]) =>

@@ -24,7 +24,6 @@ import {
 	mkdirSync,
 	readFileSync,
 	renameSync,
-	rmSync,
 	writeFileSync
 } from 'node:fs';
 import { hostname, release, totalmem, userInfo } from 'node:os';
@@ -33,18 +32,24 @@ import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import {
 	entfernePasswort,
-	entferneSchluesselVorWiederherstellung,
 	entsperre,
 	legeMitPasswortAn,
-	legeWiederhergestelltenSchluesselAb,
-	stelleSchluesselVorWiederherstellungHer,
 	passwortStatus,
 	SchluesselFehler,
+	schluesseldienstVorhanden,
 	setzePasswort,
 	startZustand,
 	wiederherstellen
 } from './schluessel.mjs';
-import { starteAktualisierung } from './aktualisierung.mjs';
+import updaterPaket from 'electron-updater';
+import { gewaehlterKanal, starteAktualisierung } from './aktualisierung.mjs';
+import {
+	bereiteVor,
+	bestaetige,
+	merkeRueckkehrVor,
+	uebernimm,
+	UebernahmeFehler
+} from './wiederherstellung.mjs';
 
 const SCHEMA = 'app';
 const HOST = 'rechenschaft';
@@ -90,6 +95,7 @@ if (!app.requestSingleInstanceLock()) {
 	process.exit(0);
 }
 app.on('second-instance', () => {
+	if (beendenFenster) return beendenFenster.focus();
 	if (!hauptfenster || gesperrt) return;
 	if (hauptfenster.isMinimized()) hauptfenster.restore();
 	hauptfenster.show();
@@ -101,6 +107,13 @@ process.env.INTERNE_URL = URSPRUNG;
 // Für den Server: Desktop-Betrieb (src/lib/server/betrieb.ts)
 process.env.RECHENSCHAFT_DESKTOP = '1';
 process.env.RECHENSCHAFT_VERSION_INFO = `v${app.getVersion()}`;
+// Commit des Pakets (vorbereiten.mjs), zur Unterscheidung von Paketen derselben Version
+try {
+	const bau = JSON.parse(readFileSync(join(import.meta.dirname, 'app/bau.json'), 'utf8'));
+	process.env.RECHENSCHAFT_BAU = String(bau.commit);
+} catch {
+	// Entwicklungsstand ohne Angabe
+}
 // Sicherungsprogramm (ADR 0003): im Paket unter resources/restic, beim Entwickeln aus restic-laden.mjs
 process.env.RECHENSCHAFT_RESTIC = app.isPackaged
 	? join(process.resourcesPath, 'restic', process.platform === 'win32' ? 'restic.exe' : 'restic')
@@ -248,8 +261,8 @@ globalThis.__rechenschaftSystem = () => {
 	const desktop = leseDesktop();
 	const angaben = {
 		Betrieb: app.isPackaged ? 'installiert' : 'Entwicklungsstart',
-		'Update-Kanal': desktop.updateKanal === 'beta' ? 'Beta' : 'Stabil',
-		'Update-Suche': desktop.updatesPruefen === false ? 'nur von Hand' : 'automatisch',
+		'Update-Kanal': gewaehlterKanal(desktop, app.getVersion()) === 'beta' ? 'Beta' : 'Stabil',
+		'Update-Suche': desktop.updatesPruefen === true ? 'automatisch' : 'nur von Hand',
 		Betriebssystem: `${process.platform} ${process.getSystemVersion?.() || release()}`,
 		Architektur: process.arch,
 		Sprache: app.getLocale(),
@@ -527,56 +540,46 @@ ipcMain.handle('appsperre:jetzt', (ereignis) => {
 // ------------------------------------------------------------------ Wiederherstellung aus einer Sicherung
 
 /**
- * Der Server hat einen gesicherten Stand ausgepackt und geprüft (src/lib/server/wiederherstellung.ts)
- * und die Marke gesetzt. Vor dem Öffnen der Datenbank wird er hier eingetauscht; der bisherige
- * (leere) Bestand wandert nach vor-wiederherstellung-<zeit>/ – gelöscht wird nichts.
+ * Der Server packt einen gesicherten Stand aus und prüft ihn (src/lib/server/wiederherstellung.ts),
+ * eingetauscht wird er beim nächsten Start – alles zusammen oder gar nicht (wiederherstellung.mjs).
  */
-function uebernimmWiederherstellung() {
-	const marke = join(datenVerzeichnis, 'wiederherstellung.json');
-	const stand = join(datenVerzeichnis, 'wiederherstellung-stand');
-	if (!existsSync(marke)) return false;
-	try {
-		if (!existsSync(join(stand, 'rechenschaft.db')))
-			throw new Error('Der ausgepackte Stand fehlt.');
-		const info = leseJson(marke);
-		const alt = join(datenVerzeichnis, `vor-wiederherstellung-${Date.now()}`);
-		mkdirSync(alt, { recursive: true });
-		for (const n of ['rechenschaft.db', 'rechenschaft.db-wal', 'rechenschaft.db-shm', 'dateien'])
-			if (existsSync(join(datenVerzeichnis, n)))
-				renameSync(join(datenVerzeichnis, n), join(alt, n));
-		renameSync(join(stand, 'rechenschaft.db'), join(datenVerzeichnis, 'rechenschaft.db'));
-		if (existsSync(join(stand, 'dateien')))
-			renameSync(join(stand, 'dateien'), join(datenVerzeichnis, 'dateien'));
-		rmSync(stand, { recursive: true, force: true });
-		entferneSchluesselVorWiederherstellung(datenVerzeichnis);
-		writeFileSync(
-			join(datenVerzeichnis, 'wiederhergestellt.json'),
-			JSON.stringify({ ...info, am: new Date().toISOString() })
-		);
-		return true;
-	} catch (e) {
-		stelleSchluesselVorWiederherstellungHer(datenVerzeichnis);
-		protokolliere({
-			quelle: 'hauptprozess',
-			meldung: `Wiederherstellung nicht übernommen: ${fehlerText(e)}`
-		});
-		return false;
-	} finally {
-		rmSync(marke, { force: true });
+globalThis.__rechenschaftWiederherstellen = {
+	/** Vor dem Auspacken: Kann dieser Rechner den Schlüssel überhaupt aufbewahren? */
+	hindernis: () =>
+		schluesseldienstVorhanden()
+			? null
+			: 'Auf diesem System steht kein Schlüsseldienst zur Verfügung (z. B. GNOME-Schlüsselbund oder KWallet). Bitte zuerst einrichten, dann die Wiederherstellung beginnen.',
+	/** Schlüssel vom Notfallblatt zum Stand legen, vormerken und neu starten */
+	uebernimm: (hex, info) => {
+		try {
+			bereiteVor(datenVerzeichnis, {
+				hex: String(hex),
+				info,
+				verschluessele: (text) => safeStorage.encryptString(text),
+				entschluessele: (daten) => safeStorage.decryptString(daten)
+			});
+		} catch (e) {
+			protokolliere({
+				quelle: 'hauptprozess',
+				meldung: `Wiederherstellung nicht vorgemerkt: ${fehlerText(e)}`
+			});
+			return { ok: false, fehler: e.message };
+		}
+		setTimeout(starteNeu, 300);
+		return { ok: true };
 	}
-}
-
-/** Für den Server: Schlüssel vom Notfallblatt ablegen und neu starten (Eintauschen beim Start) */
-globalThis.__rechenschaftWiederherstellen = (hex) => {
-	const r = legeWiederhergestelltenSchluesselAb(datenVerzeichnis, String(hex));
-	if (!r.ok) return r;
-	setTimeout(() => {
-		beendenVorbereitet = true; // keine Sicherung des leeren Bestands vor dem Neustart
-		if (!process.env.RECHENSCHAFT_KEIN_NEUSTART) app.relaunch();
-		app.exit(0);
-	}, 300);
-	return { ok: true };
 };
+
+/**
+ * Geordnet beenden (nicht app.exit): Chromium schreibt dabei „Local State“ mit dem
+ * safeStorage-Schlüssel, ohne den sich ein eben abgelegter Datenschlüssel nicht mehr öffnen ließe.
+ */
+function starteNeu() {
+	beendenVorbereitet = true; // keine Sicherung des leeren Bestands vor dem Neustart
+	if (!process.env.RECHENSCHAFT_KEIN_NEUSTART) app.relaunch();
+	setTimeout(() => app.exit(0), 10_000);
+	app.quit();
+}
 
 async function holeSchluessel() {
 	const zustand = startZustand(datenVerzeichnis);
@@ -736,17 +739,29 @@ if (process.platform === 'win32')
 	);
 
 app.whenReady().then(async () => {
-	let wiederhergestellt;
+	let wiederhergestellt = false;
 	try {
 		// Schlüssel vor dem Server: src/lib/server/db/index.ts öffnet die Datenbank beim Laden
-		wiederhergestellt = uebernimmWiederherstellung();
+		const r = uebernimm(datenVerzeichnis, (daten) => safeStorage.decryptString(daten));
+		wiederhergestellt = r?.art === 'getauscht';
+		if (r?.art === 'abgelehnt')
+			protokolliere({
+				quelle: 'hauptprozess',
+				meldung: `Wiederherstellung nicht übernommen: ${r.grund}`
+			});
 		globalThis.__rechenschaftDbSchluessel = await holeSchluessel();
 		await starteServer();
+		if (wiederhergestellt) bestaetige(datenVerzeichnis);
 		protokollNachStart();
 	} catch (e) {
 		console.error(e);
+		// Der wiederhergestellte Stand öffnet sich nicht: neu starten und den bisherigen zurückholen
+		if (wiederhergestellt && merkeRueckkehrVor(datenVerzeichnis, e.message)) {
+			gestartet = true;
+			return starteNeu();
+		}
 		const text =
-			e instanceof SchluesselFehler
+			e instanceof SchluesselFehler || e instanceof UebernahmeFehler
 				? e.message
 				: `Rechenschaft konnte nicht starten.
 
@@ -763,6 +778,9 @@ ${e.message}`;
 	gestartet = true;
 	starteLeerlaufSperre();
 	starteAktualisierung({
+		app,
+		ipcMain,
+		autoUpdater: updaterPaket.autoUpdater,
 		lese: leseDesktop,
 		schreibe: schreibeDesktop,
 		vonEigenerSeite,
@@ -771,12 +789,19 @@ ${e.message}`;
 });
 /**
  * Vor dem Beenden sichern (Plan 5.1), wenn die letzte Sicherung eines Ziels älter als eine Stunde
- * ist – mit sichtbarem Fortschritt und „Ohne Sicherung beenden“, nie stumm. Höchstens 15 Minuten.
+ * ist – mit sichtbarem Fortschritt, nie stumm. Scheitert ein Ziel oder dauert es zu lange, entscheidet
+ * die Person: erneut versuchen, zurück zur App oder ohne Sicherung beenden.
  */
 const SICHERUNG_BEIM_BEENDEN_MS = 15 * 60_000;
 let beendenVorbereitet = false;
+let beendenFenster = null;
 app.on('before-quit', (ereignis) => {
 	if (beendenVorbereitet || !gestartet) return;
+	if (beendenFenster) {
+		ereignis.preventDefault();
+		beendenFenster.focus();
+		return;
+	}
 	const sicherung = globalThis.__rechenschaftSicherungVorBeenden;
 	let noetig = false;
 	try {
@@ -786,11 +811,14 @@ app.on('before-quit', (ereignis) => {
 	}
 	if (!noetig) return;
 	ereignis.preventDefault();
-	beendenVorbereitet = true;
-	for (const f of BrowserWindow.getAllWindows()) f.hide();
+	sichereVorBeenden(sicherung);
+});
+
+async function sichereVorBeenden(sicherung) {
+	const verborgen = BrowserWindow.getAllWindows().filter((f) => f.isVisible());
 	const fenster = new BrowserWindow({
-		width: 460,
-		height: 250,
+		width: 480,
+		height: 400,
 		resizable: false,
 		title: 'Rechenschaft',
 		autoHideMenuBar: true,
@@ -801,25 +829,77 @@ app.on('before-quit', (ereignis) => {
 			preload: join(import.meta.dirname, 'beenden-preload.cjs')
 		}
 	});
+	beendenFenster = fenster;
+	for (const f of verborgen) f.hide();
 	fenster.webContents.on('will-navigate', (e) => e.preventDefault());
 	fenster.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-	fenster.loadFile(join(import.meta.dirname, 'beenden.html'));
-	const ohne = new Promise((fertig) => {
-		ipcMain.once('beenden:ohne-sicherung', (e) => e.sender === fenster.webContents && fertig());
-		fenster.on('closed', fertig);
-	});
-	const frist = new Promise((fertig) => setTimeout(fertig, SICHERUNG_BEIM_BEENDEN_MS));
-	Promise.race([
-		sicherung
-			.starte()
-			.catch((e) => protokolliere({ quelle: 'hauptprozess', meldung: fehlerText(e) })),
-		ohne,
-		frist
-	]).finally(() => {
+
+	// Schließen über das X heißt wie bisher: ohne Sicherung beenden
+	let waehle = () => {};
+	const beiWahl = (e, wahl) => {
+		if (e.sender === fenster.webContents && ['ohne', 'erneut', 'zurueck'].includes(wahl))
+			waehle(wahl);
+	};
+	ipcMain.on('beenden:wahl', beiWahl);
+	fenster.on('closed', () => waehle('ohne'));
+	const zeige = (stand) => {
+		if (!fenster.isDestroyed()) fenster.webContents.send('beenden:stand', stand);
+	};
+
+	let wahl;
+	try {
+		await fenster.loadFile(join(import.meta.dirname, 'beenden.html'));
+		do {
+			const naechste = new Promise((r) => (waehle = r));
+			if (fenster.isDestroyed()) waehle('ohne');
+			zeige({ art: 'laeuft' });
+			let uhr;
+			const ergebnis = await Promise.race([
+				sicherung.starte().then(
+					(r) => ({
+						fehler: r.ziele.filter((z) => !z.ok).map((z) => ({ name: z.name, meldung: z.meldung }))
+					}),
+					(e) => {
+						protokolliere({ quelle: 'hauptprozess', meldung: fehlerText(e) });
+						return { fehler: [{ name: 'Sicherung', meldung: e.message }] };
+					}
+				),
+				naechste.then((w) => ({ wahl: w })),
+				new Promise((r) => {
+					uhr = setTimeout(() => r({ zeitlimit: true, fehler: [] }), SICHERUNG_BEIM_BEENDEN_MS);
+				})
+			]);
+			clearTimeout(uhr);
+			wahl = ergebnis.wahl;
+			if (wahl || (!ergebnis.zeitlimit && !ergebnis.fehler.length)) break;
+			if (ergebnis.zeitlimit)
+				protokolliere({
+					quelle: 'hauptprozess',
+					meldung: 'Sicherung vor dem Beenden: Zeitlimit erreicht'
+				});
+			zeige({ art: 'fehler', fehler: ergebnis.fehler, zeitlimit: Boolean(ergebnis.zeitlimit) });
+			wahl = await naechste;
+		} while (wahl === 'erneut');
+	} catch (e) {
+		// Das Fenster selbst streikt: nicht hängen bleiben, sondern zurück in die App
+		protokolliere({ quelle: 'hauptprozess', meldung: fehlerText(e) });
+		wahl = 'zurueck';
+	}
+	ipcMain.off('beenden:wahl', beiWahl);
+	if (wahl === 'zurueck') {
+		// Erst die App zeigen, dann den Dialog schließen – sonst gilt „alle Fenster zu“
+		const offen = verborgen.filter((f) => !f.isDestroyed());
+		for (const f of offen) f.show();
+		if (!offen.length) oeffneFenster('/');
+		beendenFenster = null;
 		if (!fenster.isDestroyed()) fenster.destroy();
-		app.quit();
-	});
-});
+		return;
+	}
+	beendenVorbereitet = true;
+	beendenFenster = null;
+	if (!fenster.isDestroyed()) fenster.destroy();
+	app.quit();
+}
 
 // Während des Starts (Entsperrfenster zu, Hauptfenster noch nicht offen) nicht beenden
 let gestartet = false;
