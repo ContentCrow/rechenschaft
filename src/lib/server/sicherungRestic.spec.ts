@@ -45,11 +45,14 @@ describe.skipIf(!mitRestic)('Fehlerfälle mit restic', { timeout: 300_000 }, () 
 		const rz: ResticZiel = { art: 'ordner', adresse: archiv };
 
 		// Lauf, der erst abbricht, wenn restic seine Sperre angelegt hat (wie ein Absturz mittendrin)
+		const sperre = { name: '', inhalt: Buffer.alloc(0) };
 		async function* bisZurSperre() {
 			yield randomBytes(1024 * 1024);
 			// Unter Last legt restic die Sperre später an: bis zu 60 s warten
 			for (let i = 0; i < 1200 && sperren(archiv).length === 0; i++)
 				await new Promise((r) => setTimeout(r, 50));
+			[sperre.name] = sperren(archiv);
+			if (sperre.name) sperre.inhalt = readFileSync(join(archiv, 'locks', sperre.name));
 			throw new Error('Abbruch (Test)');
 		}
 		await expect(
@@ -57,8 +60,11 @@ describe.skipIf(!mitRestic)('Fehlerfälle mit restic', { timeout: 300_000 }, () 
 				eingabe: bisZurSperre()
 			})
 		).rejects.toThrow(/Abbruch \(Test\)/);
-		// Sperre des abgebrochenen Laufs liegt noch
-		expect(sperren(archiv).length, 'restic hat keine Sperre angelegt').toBeGreaterThan(0);
+		expect(sperre.name, 'restic hat keine Sperre angelegt').toBeTruthy();
+		// Windows beendet hart, die Sperre bleibt liegen. Unter Linux und macOS räumt restic sie bei
+		// SIGTERM selbst weg; zurückgelegt sieht es dort aus wie nach einem Stromausfall.
+		if (!sperren(archiv).length) writeFileSync(join(archiv, 'locks', sperre.name), sperre.inhalt);
+		expect(sperren(archiv)).toEqual([sperre.name]);
 		const abgebrochen = JSON.parse(
 			(await restic(rz, passwort, ['snapshots', '--json', '--tag', 'abbruch'])).stdout
 		);
