@@ -5,14 +5,23 @@
 // als „nicht sichtbar“ (NativeWindowMac::IsVisible). Eine Auswahl danach ließe Fenster offen, die sich
 // während der Sperre aus dem Dock holen lassen. Deshalb meldet main.mjs jedes Inhaltsfenster an.
 //
+// Ein einmaliges hide() reicht dort auch nicht: Läuft gerade die Animation beim Minimieren oder
+// Wiederherstellen, holt macOS das Fenster danach zurück, und das Ereignis „show“ hängt davon ab, ob das
+// Fenster verdeckt ist. Deshalb wird es wiederholt ausgeblendet, solange ein Grund besteht, und ist auf dem
+// Mac so lange durchsichtig – auch ein kurz auftauchendes Fenster zeigt dann nichts.
+//
 // Ohne Electron-Import, damit es sich testen lässt (src/lib/server/fenster.spec.ts).
 
 /**
  * @typedef {{ hide(): void, show(): void, minimize(): void, restore(): void, isMinimized(): boolean,
- *   isDestroyed(): boolean, on(ereignis: any, fn: () => void): unknown }} Fenster
+ *   isDestroyed(): boolean, setOpacity(wert: number): void,
+ *   on(ereignis: any, fn: () => void): unknown }} Fenster
  */
 
-export function fensterVerwaltung() {
+const NACHFASSEN_MS = 200;
+
+/** @param {{ durchsichtig?: boolean }} [wahl] durchsichtig: beim Verbergen zusätzlich (macOS) */
+export function fensterVerwaltung({ durchsichtig = false } = {}) {
 	/** @type {Set<Fenster>} */
 	const fenster = new Set();
 	/** Vor dem Ausblenden minimiert @type {Set<Fenster>} */
@@ -20,8 +29,13 @@ export function fensterVerwaltung() {
 	/** Warum gerade nichts zu sehen sein darf, z. B. „sperre“ @type {Set<string>} */
 	const gruende = new Set();
 
+	/** @type {ReturnType<typeof setInterval> | undefined} */
+	let uhr;
+
 	const verberge = (/** @type {Fenster} */ f) => {
-		if (!f.isDestroyed()) f.hide();
+		if (f.isDestroyed()) return;
+		if (durchsichtig) f.setOpacity(0);
+		f.hide();
 	};
 
 	return {
@@ -50,6 +64,7 @@ export function fensterVerwaltung() {
 				if (warOffen && !f.isDestroyed() && f.isMinimized()) minimiert.add(f);
 				verberge(f);
 			}
+			uhr ??= setInterval(() => fenster.forEach(verberge), NACHFASSEN_MS);
 		},
 
 		/**
@@ -60,8 +75,11 @@ export function fensterVerwaltung() {
 		zeige(grund, haupt = null) {
 			gruende.delete(grund);
 			if (gruende.size) return;
+			clearInterval(uhr);
+			uhr = undefined;
 			for (const f of fenster) {
 				if (f.isDestroyed()) continue;
+				if (durchsichtig) f.setOpacity(1);
 				if (minimiert.has(f) && f !== haupt) {
 					f.minimize();
 					continue;

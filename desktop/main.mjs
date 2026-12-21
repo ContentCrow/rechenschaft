@@ -59,7 +59,7 @@ const URSPRUNG = `${SCHEMA}://${HOST}`;
 const INTERN = 'https://rechenschaft.invalid';
 const startZeit = performance.now();
 /** Hauptfenster und alle Fenster, die es öffnet – nicht Entsperr-, Druck- und Beenden-Fenster */
-const inhaltsfenster = fensterVerwaltung();
+const inhaltsfenster = fensterVerwaltung({ durchsichtig: process.platform === 'darwin' });
 
 protocol.registerSchemesAsPrivileged([
 	{

@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fensterVerwaltung } from '../../../desktop/fenster.mjs';
 
 /** Fenster wie unter macOS: isVisible() ist nicht verlässlich, `offen` zeigt den wahren Zustand */
@@ -7,6 +7,8 @@ class Fenster extends EventEmitter {
 	offen = true;
 	klein = false;
 	zu = false;
+	deckkraft = 1;
+	setOpacity = (wert: number) => void (this.deckkraft = wert);
 	isVisible = () => false;
 	isMinimized = () => this.klein;
 	isDestroyed = () => this.zu;
@@ -31,8 +33,11 @@ class Fenster extends EventEmitter {
 		this.emit('closed');
 	}
 }
-function aufbau() {
-	const v = fensterVerwaltung();
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+function aufbau(wahl = {}) {
+	const v = fensterVerwaltung(wahl);
 	const [haupt, beleg, klein] = [new Fenster(), new Fenster(), new Fenster()];
 	klein.klein = true;
 	for (const f of [haupt, beleg, klein]) v.melde(f);
@@ -56,6 +61,20 @@ describe('Inhaltsfenster', () => {
 		klein.restore(); // Klick im Dock
 		haupt.show(); // zweiter Programmstart
 		expect(offen()).toEqual([false, false, false]);
+	});
+
+	it('fasst nach, wenn macOS ein Fenster ohne Ereignis zurückholt, und hört danach auf', () => {
+		const { v, haupt, beleg, offen } = aufbau({ durchsichtig: true });
+		v.verberge('sperre');
+		haupt.offen = true; // Ende einer Animation, kein „show“
+		expect(haupt.deckkraft).toBe(0); // bis dahin nichts zu sehen
+		vi.advanceTimersByTime(250);
+		expect(offen()).toEqual([false, false, false]);
+		v.zeige('sperre', haupt);
+		vi.advanceTimersByTime(1000);
+		expect(offen()).toEqual([true, true, true]);
+		expect([haupt.deckkraft, beleg.deckkraft]).toEqual([1, 1]);
+		expect(vi.getTimerCount()).toBe(0);
 	});
 
 	it('verbirgt Fenster, die erst während der Sperre entstehen', () => {

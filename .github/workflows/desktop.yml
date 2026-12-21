@@ -66,8 +66,18 @@ jobs:
           GEPACKT: '1'
         run: |
           node desktop/werkzeug/testbasis.mjs
-          node desktop/werkzeug/passwort.mjs
-          node desktop/werkzeug/sicherung.mjs
+          ergebnis=0
+          node desktop/werkzeug/passwort.mjs || ergebnis=1
+          node desktop/werkzeug/sicherung.mjs || ergebnis=1
+          exit $ergebnis
+      - name: Notfallblatt der Abnahme (erfundene Daten)
+        if: failure() && matrix.mac
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: abnahme-${{ matrix.mac }}
+          path: desktop/werkzeug/ausgabe/notfallblatt.pdf
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rechenschaft-desktop-${{ matrix.os }}${{ matrix.zusatz }}

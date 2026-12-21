@@ -137,6 +137,20 @@ let code;
 		(await sperrBruecke('setzen', 5)).ok && (await sperrBruecke('lesen')).minuten === 5,
 		'App-Sperre auf 5 Minuten'
 	);
+	// macOS: Animationen beim Minimieren brauchen einen Moment. Bis dahin müssen die Fenster durchsichtig sein
+	const nichtsZuSehen = async () => {
+		const deckkraft = await app.evaluate(({ BrowserWindow }) =>
+			BrowserWindow.getAllWindows()
+				.filter((w) => w.webContents.getURL().startsWith('app://'))
+				.map((w) => w.getOpacity())
+		);
+		if (process.platform === 'darwin' && deckkraft.some((d) => d > 0)) return false;
+		for (let i = 0; i < 30 && (await sichtbar()).some((v) => v); i++)
+			await new Promise((r) => setTimeout(r, 100));
+		// und es bleibt dabei
+		await new Promise((r) => setTimeout(r, 1000));
+		return (await sichtbar()).length === 2 && (await sichtbar()).every((v) => !v);
+	};
 	const sichtbar = () =>
 		app.evaluate(({ BrowserWindow }) =>
 			BrowserWindow.getAllWindows()
@@ -163,7 +177,7 @@ let code;
 	]);
 	await gesperrt.waitForLoadState('load');
 	pruefe(
-		(await sichtbar()).every((v) => !v),
+		await nichtsZuSehen(),
 		'„Jetzt sperren“ blendet die App aus und zeigt das Entsperrfenster'
 	);
 	await gesperrt.fill('#passwort', 'Falsches-Passwort');
@@ -171,10 +185,7 @@ let code;
 	await gesperrt
 		.locator('#eingeben .fehler', { hasText: 'stimmt nicht' })
 		.waitFor({ timeout: 15000 });
-	pruefe(
-		(await sichtbar()).every((v) => !v),
-		'App-Sperre: falsches Passwort lässt sie zu'
-	);
+	pruefe(await nichtsZuSehen(), 'App-Sperre: falsches Passwort lässt sie zu');
 	// Fenster von außen zurückholen: Dock/Taskleiste und zweiter Programmstart
 	await app.evaluate(({ app, BrowserWindow }) => {
 		app.emit('second-instance');
@@ -184,11 +195,7 @@ let code;
 				w.show();
 			}
 	});
-	await new Promise((r) => setTimeout(r, 500));
-	pruefe(
-		(await sichtbar()).length === 2 && (await sichtbar()).every((v) => !v),
-		'App-Sperre: beide Inhaltsfenster lassen sich nicht zurückholen'
-	);
+	pruefe(await nichtsZuSehen(), 'App-Sperre: beide Inhaltsfenster lassen sich nicht zurückholen');
 	await gesperrt.fill('#passwort', 'Erstes-Passwort-1');
 	await Promise.all([
 		gesperrt.waitForEvent('close', { timeout: 15000 }),

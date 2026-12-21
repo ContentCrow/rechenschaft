@@ -107,11 +107,15 @@ try {
 	const blatt = await anfrage(f, '/einstellungen/datensicherung/notfallblatt', null, true);
 	pruefe(blatt.typ === 'application/pdf', 'Notfallblatt als PDF');
 	writeFileSync(join(AUSGABE, 'notfallblatt.pdf'), Buffer.from(blatt.inhalt, 'base64'));
-	const text = await pdfText(blatt.inhalt);
+	// Je nach Schrift des Systems trennt pdf.js anders und liefert „ü“ zerlegt
+	const text = (await pdfText(blatt.inhalt)).normalize('NFKC');
 	passwort = /([A-HJ-NP-Z2-9]{5}(?:-[A-HJ-NP-Z2-9]{5}){5})/.exec(text)?.[1];
 	// 16 Vierergruppen hintereinander (pdf.js trennt sie mit Leerraum und Zeilenumbrüchen)
 	schluessel = (/(?:[0-9A-F]{4}\s*){16}/.exec(text)?.[0] ?? '').replace(/\s/g, '').toLowerCase();
-	pruefwert = /Prüfwert: ([0-9A-F]{8})/.exec(text)?.[1];
+	pruefwert = /Prüfwert\s*:\s*((?:[0-9A-F]\s*){8})/.exec(text)?.[1].replace(/\s/g, '');
+	// Erfundene Testdaten, deshalb darf der Ausschnitt ins Protokoll
+	if (!pruefwert)
+		console.log('Text um den Prüfwert:', JSON.stringify(/.{0,40}fwert[^]{0,80}/.exec(text)?.[0]));
 	pruefe(
 		Boolean(passwort) && schluessel.length === 64 && Boolean(pruefwert),
 		'Passwort, Schlüssel und Prüfwert auf dem Blatt'
