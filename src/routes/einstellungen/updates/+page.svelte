@@ -57,6 +57,14 @@
 				signiert sind. Deine Daten bleiben dabei unverändert; vor einer Änderung am Datenbestand
 				legt die App eine Kopie an.
 			</p>
+			{#if status.paket === 'macos12'}
+				<p class="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+					<strong>Paket für macOS 12.</strong> Es enthält eine ältere Browser-Basis (Electron 43), für
+					die es voraussichtlich ab Januar 2027 keine Sicherheitskorrekturen mehr gibt. Lässt sich dein
+					Mac auf macOS 13 oder neuer aktualisieren, wechsle danach zum normalen Paket. Deine Daten bleiben
+					erhalten.
+				</p>
+			{/if}
 
 			<label class="mt-4 flex items-start gap-2 text-sm">
 				<input
@@ -108,6 +116,12 @@
 						<strong>Rechenschaft {status.zustand.version}</strong> ist erschienen. Lade den Installer
 						von der Download-Seite und starte ihn; deine Daten bleiben dabei erhalten.
 					</p>
+					{#if status.paket === 'macos12'}
+						<p class="mt-2">
+							Nimm dort die Datei mit <strong>macos12</strong> im Namen. Die anderen Mac-Pakete starten
+							erst ab macOS 13.
+						</p>
+					{/if}
 					{#if status.zustand.url}
 						<a
 							href={status.zustand.url}
@@ -116,6 +130,11 @@
 							rel="external noopener">Zur Download-Seite</a
 						>
 					{/if}
+				{:else if status.zustand.art === 'ohne-paket'}
+					<Hinweis
+						art="fehler"
+						text={`Rechenschaft ${status.zustand.version} ist erschienen, braucht aber macOS 13 oder neuer. Für macOS 12 gibt es keine neuen Versionen mehr. Deine installierte Version läuft weiter, bekommt aber keine Korrekturen. Aktualisiere macOS oder ziehe mit einer Datensicherung auf einen anderen Rechner um.`}
+					/>
 				{:else if status.zustand.art === 'laedt'}
 					<p>
 						Lade Rechenschaft {status.zustand.version} … {status.zustand.fortschritt ?? 0} %

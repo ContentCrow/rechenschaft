@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { MAC_PAKETE } from '../../../desktop/werkzeug/macpaket.mjs';
 
 /** desktop/werkzeug/release.mjs darf nur vollständige, zueinander passende Pakete annehmen. */
 const V = JSON.parse(readFileSync('package.json', 'utf8')).version as string;
@@ -12,7 +13,8 @@ const N = {
 	appimage: `Rechenschaft-${V}-linux-x86_64.AppImage`,
 	deb: `rechenschaft_${V}_amd64.deb`,
 	arm: `Rechenschaft-${V}-macos-arm64.dmg`,
-	intel: `Rechenschaft-${V}-macos-x64.dmg`
+	intel: `Rechenschaft-${V}-macos-x64.dmg`,
+	macos12: `Rechenschaft-${V}-macos12-x64.dmg`
 };
 const paket = (art: 'exe' | 'appimage' | 'deb' | 'dmg', zusatz: string) => {
 	const b = Buffer.alloc(2048);
@@ -43,6 +45,17 @@ const yml = (dateien: [string, Buffer][], version = V) =>
 		''
 	].join('\n');
 
+/** Protokoll, das macpaket.mjs im Build-Job neben das DMG legt */
+const protokoll = (paket: keyof typeof MAC_PAKETE, b: Buffer, abweichend = {}) =>
+	JSON.stringify({
+		paket,
+		version: V,
+		...MAC_PAKETE[paket],
+		groesse: b.length,
+		sha512: createHash('sha512').update(b).digest('base64'),
+		...abweichend
+	});
+
 const ordner: string[] = [];
 afterEach(() => ordner.splice(0).forEach((o) => rmSync(o, { recursive: true, force: true })));
 
@@ -52,6 +65,7 @@ function artefakte() {
 	const deb = paket('deb', 'deb');
 	const arm = paket('dmg', 'arm');
 	const intel = paket('dmg', 'intel');
+	const macos12 = paket('dmg', 'macos12');
 	return new Map<string, Buffer | string>([
 		[`w/${N.exe}`, exe],
 		[`w/${N.exe}.blockmap`, 'x'],
@@ -70,7 +84,11 @@ function artefakte() {
 		['a/latest-mac.yml', yml([[N.arm, arm]])],
 		[`i/${N.intel}`, intel],
 		[`i/${N.intel}.blockmap`, 'x'],
-		['i/latest-mac.yml', yml([[N.intel, intel]])]
+		['i/latest-mac.yml', yml([[N.intel, intel]])],
+		[`m/${N.macos12}`, macos12],
+		[`a/${N.arm}.pruefung.json`, protokoll('macos-arm64', arm)],
+		[`i/${N.intel}.pruefung.json`, protokoll('macos-x64', intel)],
+		[`m/${N.macos12}.pruefung.json`, protokoll('macos12-x64', macos12)]
 	]);
 }
 function laufe(dateien: Map<string, Buffer | string>, altImZiel = false) {
@@ -98,15 +116,56 @@ describe('Release zusammenstellen', () => {
 		const r = laufe(artefakte());
 		expect(r.text).toContain('Release v');
 		expect(r.code).toBe(0);
-		expect(readdirSync(r.ziel)).toHaveLength(12);
+		expect(readdirSync(r.ziel)).toHaveLength(13);
 		const mac = readFileSync(join(r.ziel, 'latest-mac.yml'), 'utf8');
 		expect(mac).toContain(N.arm);
 		expect(mac).toContain(N.intel);
-		expect(readFileSync(join(r.ziel, 'SHA256SUMS'), 'utf8').trim().split('\n')).toHaveLength(5);
+		expect(mac).not.toContain(`url: ${N.macos12}`);
+		expect(mac).toContain(`\nmacos12: ${N.macos12}\n`); // für den Hinweis in der App
+		expect(readdirSync(r.ziel).filter((n) => n.includes('pruefung'))).toEqual([]);
+		expect(readFileSync(join(r.ziel, 'SHA256SUMS'), 'utf8').trim().split('\n')).toHaveLength(6);
 	});
 
 	const faelle: [string, (d: Map<string, Buffer | string>) => void, RegExp][] = [
 		['nur eine Mac-Architektur', (d) => d.delete(`i/${N.intel}`), /macos-x64\.dmg: 1 erwartet, 0/],
+		[
+			'Paket für macOS 12 fehlt',
+			(d) => d.delete(`m/${N.macos12}`),
+			/macos12-x64\.dmg: 1 erwartet, 0/
+		],
+		[
+			'Paket für macOS 12 bringt eine Update-Datei mit',
+			(d) => d.set('m/latest-mac.yml', yml([[N.macos12, paket('dmg', 'macos12')]])),
+			/latest-mac\.yml: 2 erwartet, 3/
+		],
+		[
+			'normales Intel-Paket unter dem Namen für macOS 12',
+			(d) => d.set(`m/${N.macos12}`, paket('dmg', 'intel')),
+			/macos12-x64\.dmg ist nicht die Datei, die der Build-Job geprüft hat/
+		],
+		[
+			'normales Intel-Paket samt Protokoll umbenannt',
+			(d) => {
+				const intel = paket('dmg', 'intel');
+				d.set(`m/${N.macos12}`, intel);
+				d.set(`m/${N.macos12}.pruefung.json`, protokoll('macos-x64', intel));
+			},
+			/Protokoll nennt paket macos-x64/
+		],
+		[
+			'Protokoll einer anderen Electron-Version',
+			(d) =>
+				d.set(
+					`m/${N.macos12}.pruefung.json`,
+					protokoll('macos12-x64', paket('dmg', 'macos12'), { electron: '45.0.0' })
+				),
+			/Protokoll nennt electron 45\.0\.0/
+		],
+		[
+			'Mac-Paket ohne Protokoll',
+			(d) => d.delete(`m/${N.macos12}.pruefung.json`),
+			/pruefung\.json: 1 erwartet, 0/
+		],
 		[
 			'fehlende Update-Datei',
 			(d) => d.delete('l/latest-linux.yml'),

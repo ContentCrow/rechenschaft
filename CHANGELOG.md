@@ -2,6 +2,17 @@
 
 Versionen nach dem Muster `HAUPT.NEBEN.FEHLER`, Vorabversionen mit `-alpha.N` bzw. `-beta.N`.
 
+## 0.1.0-alpha.3 – Paket für macOS 12
+
+- Eigenes Paket für Intel-Macs, die bei macOS 12 stehen bleiben. Es enthält eine ältere Browser-Basis
+  (Electron 43); alle anderen Mac-Pakete brauchen macOS 13 oder neuer
+- Die App sagt auf macOS 12, wenn es eine neue Version dafür nicht mehr gibt
+- App-Sperre verbirgt auf dem Mac auch minimierte Fenster und Belege, die ohne Hauptfenster offen sind.
+  Fenster lassen sich während der Sperre nicht mehr von außen zurückholen
+- Mac: „Zurück“ bei der Sicherung vor dem Beenden zeigt zuverlässig die offenen Fenster
+- Die Installationshinweise nennen die nötige macOS-Version und einen Weg, die Herkunft ohne
+  GitHub-Befehlszeile zu prüfen
+
 ## 0.1.0-alpha.2 – Sicherung, Übergabe an die Steuerberatung, Feinschliff
 
 **Geld und Übergabe**

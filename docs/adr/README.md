@@ -17,6 +17,7 @@ eine Entscheidung, entsteht ein neues ADR, das das alte ersetzt („Ersetzt durc
 | [0010](0010-rueckmeldungen.md) | Fehler melden und Funktionen vorschlagen | angenommen |
 | [0011](0011-updates-bis-zur-signatur-nur-melden.md) | Updates bis zur Signatur nur melden | angenommen |
 | [0012](0012-sicherung-als-generation.md) | Sicherung als Generation, Notfallblatt und Wiederherstellung | angenommen |
+| [0013](0013-eigenes-paket-fuer-macos-12.md) | Eigenes Paket für macOS 12 | angenommen |
 
 ## Vorlage
 

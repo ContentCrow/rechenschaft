@@ -10,8 +10,8 @@ verschlüsselt bei dir und lassen sich jederzeit vollständig exportieren.
 
 > **Status: Alpha.** Rechenschaft wird seit 2026 im Alltag genutzt (bisher als Server-Version) und
 > zieht gerade auf den Desktop um. Bis zur Version 1.0 können sich Bedienung und Datenmodell noch
-> ändern; Datenbank-Migrationen laufen beim Start automatisch. Testpakete für Windows, macOS und Linux
-> liegen unter [Releases](https://github.com/ContentCrow/rechenschaft/releases). Sie sind noch nicht
+> ändern; Datenbank-Migrationen laufen beim Start automatisch. Testpakete für Windows, macOS (ab 13, für
+> Intel-Macs auch 12) und Linux liegen unter [Releases](https://github.com/ContentCrow/rechenschaft/releases). Sie sind noch nicht
 > signiert. Bitte mit Beispieldaten ausprobieren; die öffentliche Beta ist für Frühjahr 2027 geplant.
 
 ## Funktionen

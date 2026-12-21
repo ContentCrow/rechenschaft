@@ -1,11 +1,11 @@
-# Release: Ein Tag v* baut die Pakete für Windows, macOS (Apple-Chip und Intel) und Linux und legt
-# einen Release-ENTWURF mit Prüfsummen und Herkunftsnachweis an. Veröffentlicht wird von Hand.
+# Release: Ein Tag v* baut die Pakete für Windows, macOS (Apple-Chip, Intel und Intel mit macOS 12,
+# ADR 0013) und Linux und legt einen Release-ENTWURF mit Prüfsummen und Herkunftsnachweis an. Veröffentlicht wird von Hand.
 # Ohne Tag (Actions → Release → Run workflow) ist es ein Probelauf: dieselben Schritte, das Ergebnis
 # nur als Artefakt, kein Release und kein Herkunftsnachweis.
 #
 # Noch ohne Zertifikat: Windows wird nach der SignPath-Zusage signiert, macOS ist ad hoc signiert
-# (ohne Apple-Konto, I-0002; deshalb auch ohne Hardened Runtime, die erst mit der Notarisierung
-# etwas bringt). Plan 8.1 und 8.4, S6.
+# (ohne Apple-Konto, I-0002; deshalb auch ohne Hardened Runtime: Deren Bibliotheksprüfung verlangt
+# eine gemeinsame Team-Kennung, die es ohne Zertifikat nicht gibt). Plan 8.1 und 8.4, S6.
 #
 # Jedes Paket entsteht auf einem Runner seiner Architektur, damit SQLite und restic nativ passen.
 # Actions sind auf volle Commit-SHAs festgelegt; Rechte je Job.
@@ -29,6 +29,7 @@ jobs:
           - { name: linux-x64, os: ubuntu-24.04 }
           - { name: macos-arm64, os: macos-15 }
           - { name: macos-x64, os: macos-15-intel }
+          - { name: macos12-x64, os: macos-15-intel, skript: 'paket:macos12' }
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -45,19 +46,15 @@ jobs:
       - run: npm run build
       - run: npm ci
         working-directory: desktop
-      - run: npm run paket
+      - run: npm run ${{ matrix.skript || 'paket' }}
         working-directory: desktop
-      - name: Signatur und Architektur prüfen (macOS)
+      # Am fertigen DMG: Signatur, Version, Electron, Architektur, älteste macOS-Version, restic. Das
+      # Protokoll verlangt release.mjs vor dem Herkunftsnachweis.
+      - name: Mac-Paket prüfen
         if: runner.os == 'macOS'
-        working-directory: desktop/paket
-        run: |
-          app=$(find . -maxdepth 2 -name 'Rechenschaft.app' -print -quit)
-          codesign --verify --deep --strict --verbose=2 "$app"
-          codesign -dv "$app" 2>&1 | grep -E '^(Identifier|Signature)='
-          lipo -archs "$app/Contents/MacOS/Rechenschaft"
-          file "$app/Contents/Resources/restic/restic"
-      # Das gepackte Programm muss die Abnahmen bestehen, sonst entsteht kein Release. Bisher nur
-      # unter Windows: programm.mjs kennt nur win-unpacked. macOS und Linux von Hand abnehmen.
+        run: node desktop/werkzeug/macpaket.mjs ${{ matrix.name }}
+      # Das gepackte Programm muss die Abnahmen bestehen, sonst entsteht kein Release. Hier nur
+      # unter Windows; auf macOS laufen passwort und sicherung in desktop.yml. Linux von Hand abnehmen.
       - name: Abnahme des gepackten Programms (Windows)
         if: runner.os == 'Windows'
         shell: bash
@@ -79,6 +76,7 @@ jobs:
             desktop/paket/*.AppImage
             desktop/paket/*.deb
             desktop/paket/*.blockmap
+            desktop/paket/*.pruefung.json
             desktop/paket/latest*.yml
           if-no-files-found: error
           retention-days: 30

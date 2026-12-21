@@ -143,6 +143,17 @@ let code;
 				.filter((w) => w.webContents.getURL().startsWith('app://'))
 				.map((w) => w.isVisible())
 		);
+	// Ein zweites Inhaltsfenster, minimiert: darf während der Sperre nicht erreichbar sein
+	const [zweites] = await Promise.all([
+		app.waitForEvent('window', { timeout: 15000 }),
+		f.evaluate(() => void window.open('/kunden', '_blank'))
+	]);
+	await zweites.waitForURL(/\/kunden$/);
+	await app.evaluate(({ BrowserWindow }) => {
+		BrowserWindow.getAllWindows()
+			.find((w) => w.webContents.getURL().endsWith('/kunden'))
+			?.minimize();
+	});
 	const [gesperrt] = await Promise.all([
 		app.waitForEvent('window', {
 			predicate: (w) => w.url().includes('sperre.html'),
@@ -163,6 +174,20 @@ let code;
 	pruefe(
 		(await sichtbar()).every((v) => !v),
 		'App-Sperre: falsches Passwort lässt sie zu'
+	);
+	// Fenster von außen zurückholen: Dock/Taskleiste und zweiter Programmstart
+	await app.evaluate(({ app, BrowserWindow }) => {
+		app.emit('second-instance');
+		for (const w of BrowserWindow.getAllWindows())
+			if (w.webContents.getURL().startsWith('app://')) {
+				w.restore();
+				w.show();
+			}
+	});
+	await new Promise((r) => setTimeout(r, 500));
+	pruefe(
+		(await sichtbar()).length === 2 && (await sichtbar()).every((v) => !v),
+		'App-Sperre: beide Inhaltsfenster lassen sich nicht zurückholen'
 	);
 	await gesperrt.fill('#passwort', 'Erstes-Passwort-1');
 	await Promise.all([

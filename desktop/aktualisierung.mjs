@@ -54,7 +54,8 @@ export function keinStabilesRelease(e) {
  *   ipcMain: { handle: (kanal: string, fn: (...a: any[]) => unknown) => void }, autoUpdater: any,
  *   lese: () => Record<string, unknown>, schreibe: (teil: Record<string, unknown>) => void,
  *   vonEigenerSeite: (ereignis: any) => boolean,
- *   protokolliere?: (eintrag: { quelle: string, meldung: string }) => void }} umgebung
+ *   protokolliere?: (eintrag: { quelle: string, meldung: string }) => void, paket?: string }} umgebung
+ *   `paket`: Kennung eines Sonderpakets („macos12“, ADR 0013), sonst leer
  */
 export function starteAktualisierung({
 	app,
@@ -63,7 +64,8 @@ export function starteAktualisierung({
 	lese,
 	schreibe,
 	vonEigenerSeite,
-	protokolliere = () => {}
+	protokolliere = () => {},
+	paket = ''
 }) {
 	const melde = (/** @type {{ titel: string, text: string, url: string }} */ m) =>
 		/** @type {{ __rechenschaftMelde?: (m: object) => void }} */ (globalThis).__rechenschaftMelde?.(
@@ -107,13 +109,15 @@ export function starteAktualisierung({
 	};
 
 	/** Jede Version je Kanal nur einmal melden, auch über Neustarts hinweg */
-	const meldeEinmal = (/** @type {string} */ neu) => {
+	const meldeEinmal = (/** @type {string} */ neu, ohnePaket = false) => {
 		const kennung = `${kanal()}:${neu}`;
 		if (lese().updateGemeldet === kennung) return;
 		schreibe({ updateGemeldet: kennung });
 		melde({
-			titel: 'Neue Version verfügbar',
-			text: `Rechenschaft ${neu} kann heruntergeladen werden.`,
+			titel: ohnePaket ? 'Neue Version ohne Paket für macOS 12' : 'Neue Version verfügbar',
+			text: ohnePaket
+				? `Rechenschaft ${neu} braucht macOS 13 oder neuer.`
+				: `Rechenschaft ${neu} kann heruntergeladen werden.`,
 			url: '/einstellungen/updates'
 		});
 	};
@@ -128,10 +132,17 @@ export function starteAktualisierung({
 			'update-not-available',
 			() => (zustand = { art: 'aktuell', geprueftAm: jetzt() })
 		);
-		autoUpdater.on('update-available', (/** @type {{ version: string }} */ i) => {
+		autoUpdater.on('update-available', (/** @type {{ version: string, macos12?: string }} */ i) => {
 			// Ein falsch gekennzeichnetes Release darf niemanden im stabilen Kanal auf eine Vorabversion holen
 			if (kanal() === 'stabil' && istVorab(i.version)) {
 				zustand = { art: 'keine-stabile', geprueftAm: jetzt() };
+				return;
+			}
+			// latest-mac.yml nennt das Paket für macOS 12, solange es eins gibt (release.mjs). Das normale
+			// Intel-Paket startet dort nicht, deshalb keine Aufforderung zum Herunterladen.
+			if (paket === 'macos12' && !i.macos12) {
+				zustand = { art: 'ohne-paket', version: i.version, geprueftAm: jetzt() };
+				meldeEinmal(i.version, true);
 				return;
 			}
 			if (AUTOMATISCH_INSTALLIEREN) {
@@ -162,7 +173,7 @@ export function starteAktualisierung({
 
 	ipcMain.handle('aktualisierung:status', (ereignis) =>
 		vonEigenerSeite(ereignis)
-			? { aktiv, version, kanal: kanal(), automatisch: automatisch(), zustand }
+			? { aktiv, version, paket, kanal: kanal(), automatisch: automatisch(), zustand }
 			: null
 	);
 	ipcMain.handle('aktualisierung:automatisch', async (ereignis, an) => {

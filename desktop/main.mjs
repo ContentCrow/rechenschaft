@@ -43,6 +43,7 @@ import {
 } from './schluessel.mjs';
 import updaterPaket from 'electron-updater';
 import { gewaehlterKanal, starteAktualisierung } from './aktualisierung.mjs';
+import { fensterVerwaltung } from './fenster.mjs';
 import {
 	bereiteVor,
 	bestaetige,
@@ -57,6 +58,8 @@ const URSPRUNG = `${SCHEMA}://${HOST}`;
 /** Adresse, unter der SvelteKit die Anfragen sieht (.invalid ist reserviert, existiert nie im Netz) */
 const INTERN = 'https://rechenschaft.invalid';
 const startZeit = performance.now();
+/** Hauptfenster und alle Fenster, die es öffnet – nicht Entsperr-, Druck- und Beenden-Fenster */
+const inhaltsfenster = fensterVerwaltung();
 
 protocol.registerSchemesAsPrivileged([
 	{
@@ -95,8 +98,12 @@ if (!app.requestSingleInstanceLock()) {
 	process.exit(0);
 }
 app.on('second-instance', () => {
+	if (gesperrt) {
+		if (!beendenFenster) sperrFenster?.focus();
+		return;
+	}
 	if (beendenFenster) return beendenFenster.focus();
-	if (!hauptfenster || gesperrt) return;
+	if (!hauptfenster) return;
 	if (hauptfenster.isMinimized()) hauptfenster.restore();
 	hauptfenster.show();
 	hauptfenster.focus();
@@ -391,6 +398,7 @@ function zaehleVersuch(ergebnis) {
  * oder – ohne Schlüsseldienst beim ersten Start – ein Passwort festlegen. Liefert den
  * Datenschlüssel; wird das Fenster geschlossen, endet die App.
  */
+let sperrFenster = null;
 function zeigeSperre(art) {
 	return new Promise((fertig) => {
 		const fenster = new BrowserWindow({
@@ -407,6 +415,7 @@ function zeigeSperre(art) {
 				preload: join(import.meta.dirname, 'sperre-preload.cjs')
 			}
 		});
+		sperrFenster = fenster;
 		fenster.webContents.on('will-navigate', (e) => e.preventDefault());
 		fenster.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 		let schluessel = null;
@@ -419,6 +428,7 @@ function zeigeSperre(art) {
 		const abschliessen = (s) => {
 			erledigt = true;
 			abmelden();
+			sperrFenster = null;
 			fenster.destroy();
 			fertig(s);
 		};
@@ -472,8 +482,8 @@ function zeigeSperre(art) {
 // ------------------------------------------------------------------ App-Sperre nach Leerlauf
 
 /**
- * Sperrt nach Leerlauf (und bei Bildschirmsperre oder Ruhezustand) die Oberfläche: Hauptfenster
- * ausblenden, Entsperrfenster zeigen. Nur mit Anwendungspasswort, denn damit wird entsperrt.
+ * Sperrt nach Leerlauf (und bei Bildschirmsperre oder Ruhezustand) die Oberfläche: alle Fenster mit
+ * Inhalten ausblenden (fenster.mjs), Entsperrfenster zeigen. Nur mit Anwendungspasswort, denn damit wird entsperrt.
  * Ehrlich benannt: Der Schlüssel bleibt im Speicher, es ist eine Oberflächensperre (Plan 4.3).
  */
 const SPERR_MINUTEN = [0, 5, 15, 30, 60];
@@ -494,11 +504,12 @@ function sperrMinuten() {
 }
 let gesperrt = false;
 async function sperreOberflaeche() {
-	if (gesperrt || !hauptfenster || !passwortStatus(datenVerzeichnis).gesetzt) return false;
+	// Auch ohne Hauptfenster: Ein geöffneter Beleg kann allein übrig sein
+	if (gesperrt || !inhaltsfenster.anzahl() || !passwortStatus(datenVerzeichnis).gesetzt)
+		return false;
 	gesperrt = true;
-	// Alle Fenster mit Inhalten (auch geöffnete Belege und PDFs), nicht nur das Hauptfenster
-	const verborgen = BrowserWindow.getAllWindows().filter((f) => f.isVisible());
-	for (const f of verborgen) f.hide();
+	inhaltsfenster.verberge('sperre');
+	beendenFenster?.hide();
 	// Bereits gezeigte Benachrichtigungen zurückziehen – sie können Kunden oder Beträge nennen
 	for (const m of offeneMeldungen) m.close();
 	offeneMeldungen.clear();
@@ -507,8 +518,10 @@ async function sperreOberflaeche() {
 	} finally {
 		gesperrt = false;
 	}
-	for (const f of verborgen) if (!f.isDestroyed()) f.show();
-	if (hauptfenster) hauptfenster.focus();
+	inhaltsfenster.zeige('sperre', hauptfenster);
+	// Beim Beenden gesperrt: Die Inhalte bleiben verborgen, bis die Sicherung fertig oder abgebrochen ist
+	beendenFenster?.show();
+	(beendenFenster ?? hauptfenster)?.focus();
 	return true;
 }
 function starteLeerlaufSperre() {
@@ -668,7 +681,10 @@ function sichereNavigation(inhalt) {
 	inhalt.on('will-redirect', (ereignis, url) => {
 		if (!istIntern(url)) ereignis.preventDefault();
 	});
-	inhalt.on('did-create-window', (kind) => sichereNavigation(kind.webContents));
+	inhalt.on('did-create-window', (kind) => {
+		inhaltsfenster.melde(kind);
+		sichereNavigation(kind.webContents);
+	});
 }
 
 function oeffneFenster(pfad = '/') {
@@ -686,6 +702,7 @@ function oeffneFenster(pfad = '/') {
 			preload: join(import.meta.dirname, 'preload.cjs')
 		}
 	});
+	inhaltsfenster.melde(fenster);
 	sichereNavigation(fenster.webContents);
 	fenster.once('ready-to-show', () => {
 		fenster.show();
@@ -784,7 +801,9 @@ ${e.message}`;
 		lese: leseDesktop,
 		schreibe: schreibeDesktop,
 		vonEigenerSeite,
-		protokolliere
+		protokolliere,
+		// „macos12“ im Paket für macOS 12 (paket-macos12.mjs), sonst leer
+		paket: String(leseJson(join(import.meta.dirname, 'package.json')).sonderpaket ?? '')
 	});
 });
 /**
@@ -815,7 +834,6 @@ app.on('before-quit', (ereignis) => {
 });
 
 async function sichereVorBeenden(sicherung) {
-	const verborgen = BrowserWindow.getAllWindows().filter((f) => f.isVisible());
 	const fenster = new BrowserWindow({
 		width: 480,
 		height: 400,
@@ -830,7 +848,8 @@ async function sichereVorBeenden(sicherung) {
 		}
 	});
 	beendenFenster = fenster;
-	for (const f of verborgen) f.hide();
+	inhaltsfenster.verberge('beenden');
+	sperrFenster?.hide();
 	fenster.webContents.on('will-navigate', (e) => e.preventDefault());
 	fenster.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 
@@ -888,9 +907,10 @@ async function sichereVorBeenden(sicherung) {
 	ipcMain.off('beenden:wahl', beiWahl);
 	if (wahl === 'zurueck') {
 		// Erst die App zeigen, dann den Dialog schließen – sonst gilt „alle Fenster zu“
-		const offen = verborgen.filter((f) => !f.isDestroyed());
-		for (const f of offen) f.show();
-		if (!offen.length) oeffneFenster('/');
+		// (gesperrt: nur das Entsperrfenster, die Inhalte bleiben verborgen)
+		inhaltsfenster.zeige('beenden', hauptfenster);
+		sperrFenster?.show();
+		if (!inhaltsfenster.anzahl()) oeffneFenster('/');
 		beendenFenster = null;
 		if (!fenster.isDestroyed()) fenster.destroy();
 		return;

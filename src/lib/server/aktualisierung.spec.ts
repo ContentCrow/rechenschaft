@@ -7,7 +7,7 @@ import {
 } from '../../../desktop/aktualisierung.mjs';
 
 /** Update-Suche der Desktop-Hülle mit nachgebildetem Updater: kein Netz, gestellte Uhr */
-type Angebot = { version: string } | Error | null;
+type Angebot = { version: string; macos12?: string } | Error | null;
 type Meldung = { text: string };
 const g = globalThis as { __rechenschaftMelde?: (m: Meldung) => boolean };
 const gemeldet: string[] = [];
@@ -24,7 +24,7 @@ afterEach(() => {
 
 function aufbau(
 	desktop: Record<string, unknown> = {},
-	{ version = '0.2.0', angebot = null as Angebot } = {}
+	{ version = '0.2.0', angebot = null as Angebot, paket = '' } = {}
 ) {
 	const ablage = { ...desktop };
 	const griffe = new Map<string, (...a: unknown[]) => unknown>();
@@ -52,7 +52,8 @@ function aufbau(
 			autoUpdater: updater,
 			lese: () => ablage,
 			schreibe: (teil) => Object.assign(ablage, teil),
-			vonEigenerSeite: () => true
+			vonEigenerSeite: () => true,
+			paket
 		});
 	starte();
 	const ruf = (k: string, ...a: unknown[]) => griffe.get(`aktualisierung:${k}`)!({}, ...a);
@@ -133,6 +134,28 @@ describe('Update-Suche', () => {
 		a.updater.angebot = netz;
 		await a.ruf('suchen');
 		expect(a.status().zustand.art).toBe('fehler');
+	});
+
+	it('Paket für macOS 12: bietet nur Versionen an, die es dafür noch gibt', async () => {
+		const mit = { version: '0.3.0', macos12: 'Rechenschaft-0.3.0-macos12-x64.dmg' };
+		const a = aufbau({}, { paket: 'macos12', angebot: mit });
+		await a.ruf('suchen');
+		expect(a.status()).toMatchObject({ paket: 'macos12', zustand: { art: 'verfuegbar' } });
+
+		a.updater.angebot = { version: '0.4.0' };
+		await a.ruf('suchen');
+		await a.ruf('suchen');
+		expect(a.status().zustand).toMatchObject({ art: 'ohne-paket', version: '0.4.0' });
+		expect(a.status().zustand).not.toHaveProperty('url');
+		expect(gemeldet).toEqual([
+			'Rechenschaft 0.3.0 kann heruntergeladen werden.',
+			'Rechenschaft 0.4.0 braucht macOS 13 oder neuer.'
+		]);
+
+		// Alle anderen Pakete kennen die Angabe nicht
+		const b = aufbau({}, { angebot: { version: '0.4.0' } });
+		await b.ruf('suchen');
+		expect(b.status().zustand.art).toBe('verfuegbar');
 	});
 
 	it('erkennt Vorabversionen nach SemVer', () => {

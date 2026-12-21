@@ -8,6 +8,8 @@ export type PasswortErgebnis = { ok: boolean; fehler?: string; wiederherstellung
 export type AktualisierungsStatus = {
 	aktiv: boolean;
 	version: string;
+	/** „macos12“ im Paket für macOS 12 (ADR 0013), sonst leer */
+	paket: string;
 	kanal: 'stabil' | 'beta';
 	/** Sucht von selbst nach Updates; null = noch nicht entschieden, dann nur über „Jetzt suchen“ */
 	automatisch: boolean | null;
@@ -20,6 +22,8 @@ export type AktualisierungsStatus = {
 			/** Im stabilen Kanal gibt es bisher nur Vorabversionen */
 			| 'keine-stabile'
 			| 'verfuegbar'
+			/** Neue Version, aber ohne Paket für macOS 12 */
+			| 'ohne-paket'
 			| 'laedt'
 			| 'heruntergeladen'
 			| 'fehler';

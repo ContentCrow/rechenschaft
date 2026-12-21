@@ -1,7 +1,7 @@
 {
 	"name": "rechenschaft-desktop",
 	"productName": "Rechenschaft",
-	"version": "0.1.0-alpha.2",
+	"version": "0.1.0-alpha.3",
 	"description": "Rechenschaft – Rechnungen, E-Rechnung und EÜR, lokal auf deinem Rechner",
 	"author": "Rechenschaft",
 	"homepage": "https://rechenschaft.org",
@@ -13,6 +13,7 @@
 		"vorbereiten": "node vorbereiten.mjs",
 		"start": "npm run vorbereiten && electron .",
 		"paket": "npm run vorbereiten && electron-builder --publish never",
+		"paket:macos12": "npm run vorbereiten && electron-builder --mac --x64 --publish never --config paket-macos12.mjs",
 		"postinstall": "install-electron"
 	},
 	"dependencies": {
@@ -39,6 +40,7 @@
 			"schluessel.mjs",
 			"wiederherstellung.mjs",
 			"aktualisierung.mjs",
+			"fenster.mjs",
 			"sperre.html",
 			"sperre-preload.cjs",
 			"beenden.html",

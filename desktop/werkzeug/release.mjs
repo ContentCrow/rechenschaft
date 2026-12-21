@@ -4,7 +4,9 @@
 // - Tag, package.json und desktop/package.json müssen dieselbe Version tragen
 // - Genau die erwarteten Installer, Blockmaps und Update-Dateien aus allen Build-Jobs, sonst Abbruch
 // - Dateiformat und Architektur der Pakete, Größe und SHA-512 gegen die Update-Dateien
-// - latest-mac.yml der beiden Mac-Builds (x64, arm64) zu einer Datei zusammenführen
+// - Mac-Pakete zusätzlich gegen das Protokoll ihres Build-Jobs (macpaket.mjs)
+// - latest-mac.yml der beiden Mac-Builds (x64, arm64) zu einer Datei zusammenführen, dazu der Name des
+//   Pakets für macOS 12 (Feld `macos12`, wertet desktop/aktualisierung.mjs aus)
 // - SHA256SUMS und Versionshinweise (Abschnitt der Version aus CHANGELOG.md)
 import { createHash } from 'node:crypto';
 import {
@@ -17,6 +19,7 @@ import {
 	writeFileSync
 } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
+import { dmgName, MAC_PAKETE } from './macpaket.mjs';
 
 const [tag, quelle, ziel] = process.argv.slice(2);
 if (!tag || !quelle || !ziel) {
@@ -46,14 +49,18 @@ const PAKETE = {
 	},
 	[`rechenschaft_${version}_amd64.deb`]: { yml: 'latest-linux.yml', format: 'deb-amd64' },
 	[`Rechenschaft-${version}-macos-arm64.dmg`]: { yml: 'latest-mac.yml', format: 'dmg' },
-	[`Rechenschaft-${version}-macos-x64.dmg`]: { yml: 'latest-mac.yml', format: 'dmg' }
+	[`Rechenschaft-${version}-macos-x64.dmg`]: { yml: 'latest-mac.yml', format: 'dmg' },
+	// Bewusst in keiner Update-Datei: Dort steht je Architektur genau ein Mac-Paket (ADR 0013)
+	[`Rechenschaft-${version}-macos12-x64.dmg`]: { yml: null, format: 'dmg' }
 };
-const BLOCKMAPS = Object.keys(PAKETE)
-	.filter((n) => /\.(exe|dmg)$/.test(n))
-	.map((n) => `${n}.blockmap`);
+const BLOCKMAPS = Object.entries(PAKETE)
+	.filter(([n, { yml }]) => yml && /\.(exe|dmg)$/.test(n))
+	.map(([n]) => `${n}.blockmap`);
+/** Protokoll je DMG aus demselben Build-Job, wird nicht veröffentlicht */
+const PROTOKOLLE = Object.keys(MAC_PAKETE).map((n) => `${dmgName(n)}.pruefung.json`);
 const YML = { 'latest.yml': 1, 'latest-linux.yml': 1, 'latest-mac.yml': 2 };
 
-const RELEASE_DATEI = /\.(exe|dmg|AppImage|deb|blockmap|yml)$/;
+const RELEASE_DATEI = /\.(exe|dmg|AppImage|deb|blockmap|yml|pruefung\.json)$/;
 const alle = (ordner) =>
 	readdirSync(ordner).flatMap((n) => {
 		const p = join(ordner, n);
@@ -61,7 +68,7 @@ const alle = (ordner) =>
 	});
 const gefunden = alle(quelle).filter((p) => RELEASE_DATEI.test(basename(p)));
 for (const [name, anzahl] of [
-	...[...Object.keys(PAKETE), ...BLOCKMAPS].map((n) => [n, 1]),
+	...[...Object.keys(PAKETE), ...BLOCKMAPS, ...PROTOKOLLE].map((n) => [n, 1]),
 	...Object.entries(YML)
 ]) {
 	const n = gefunden.filter((p) => basename(p) === name).length;
@@ -69,19 +76,20 @@ for (const [name, anzahl] of [
 }
 const unbekannt = gefunden
 	.map((p) => basename(p))
-	.filter((n) => !(n in PAKETE) && !BLOCKMAPS.includes(n) && !(n in YML));
+	.filter((n) => !(n in PAKETE) && ![...BLOCKMAPS, ...PROTOKOLLE].includes(n) && !(n in YML));
 if (unbekannt.length) abbruch(`Unerwartete Dateien: ${unbekannt.join(', ')}`);
 
 // Das Ziel muss leer sein, sonst zählten Reste eines früheren Laufs mit
 if (existsSync(ziel) && readdirSync(ziel).length) abbruch(`Der Zielordner ${ziel} ist nicht leer.`);
 mkdirSync(ziel, { recursive: true });
 for (const p of gefunden)
-	if (basename(p) !== 'latest-mac.yml') copyFileSync(p, join(ziel, basename(p)));
+	if (basename(p) !== 'latest-mac.yml' && !PROTOKOLLE.includes(basename(p)))
+		copyFileSync(p, join(ziel, basename(p)));
 writeFileSync(
 	join(ziel, 'latest-mac.yml'),
 	fuehreMacYmlZusammen(
 		gefunden.filter((p) => basename(p) === 'latest-mac.yml').map((p) => readFileSync(p, 'utf8'))
-	)
+	) + `macos12: ${dmgName('macos12-x64')}\n`
 );
 
 // Update-Dateien: Version, und je Paket Größe und SHA-512 aus den tatsächlichen Bytes
@@ -99,13 +107,34 @@ for (const [name, { yml, format }] of Object.entries(PAKETE).sort(([x], [y]) => 
 		abbruch(
 			`${name} ist kein gültiges Paket (${format} erwartet, ${dateiformat(inhalt)} gelesen).`
 		);
-	const eintrag = angaben[yml].dateien.filter((d) => d.url === name);
-	if (eintrag.length !== 1) abbruch(`${name} steht ${eintrag.length}-mal in ${yml}.`);
-	if (eintrag[0].size !== inhalt.length)
-		abbruch(`${name}: ${inhalt.length} Byte, ${yml} nennt ${eintrag[0].size}.`);
-	if (eintrag[0].sha512 !== createHash('sha512').update(inhalt).digest('base64'))
-		abbruch(`${name}: SHA-512 stimmt nicht mit ${yml} überein.`);
+	if (yml) {
+		const eintrag = angaben[yml].dateien.filter((d) => d.url === name);
+		if (eintrag.length !== 1) abbruch(`${name} steht ${eintrag.length}-mal in ${yml}.`);
+		if (eintrag[0].size !== inhalt.length)
+			abbruch(`${name}: ${inhalt.length} Byte, ${yml} nennt ${eintrag[0].size}.`);
+		if (eintrag[0].sha512 !== createHash('sha512').update(inhalt).digest('base64'))
+			abbruch(`${name}: SHA-512 stimmt nicht mit ${yml} überein.`);
+	}
 	summen.push(`${createHash('sha256').update(inhalt).digest('hex')}  ${name}`);
+}
+// Mac-Pakete: genau die Bytes, die der zuständige Job geprüft hat, mit den zugesagten Eigenschaften
+for (const [name, soll] of Object.entries(MAC_PAKETE)) {
+	const datei = dmgName(name);
+	const p = JSON.parse(
+		readFileSync(
+			gefunden.find((g) => basename(g) === `${datei}.pruefung.json`),
+			'utf8'
+		)
+	);
+	for (const [feld, wert] of Object.entries({ paket: name, version, ...soll }))
+		if (p[feld] !== wert)
+			abbruch(`${datei}: Protokoll nennt ${feld} ${p[feld]}, erwartet ${wert}.`);
+	const inhalt = readFileSync(join(ziel, datei));
+	if (
+		p.groesse !== inhalt.length ||
+		p.sha512 !== createHash('sha512').update(inhalt).digest('base64')
+	)
+		abbruch(`${datei} ist nicht die Datei, die der Build-Job geprüft hat.`);
 }
 for (const [n, y] of Object.entries(angaben))
 	for (const d of y.dateien)
@@ -129,7 +158,7 @@ for (const z of summen) console.log(`  ${z}`);
 
 /**
  * Format am Inhalt erkennen, nicht am Namen: Ein leerer oder vertauschter Platzhalter fällt auf.
- * Die Architektur im DMG prüft der Build-Job (lipo), weil der Inhalt komprimiert ist.
+ * Den Inhalt der DMGs prüft der Build-Job (macpaket.mjs).
  * @param {Buffer} b
  */
 function dateiformat(b) {
