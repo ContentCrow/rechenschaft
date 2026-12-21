@@ -70,9 +70,11 @@ async function pdfText(base64) {
 		isEvalSupported: false
 	}).promise;
 	let text = '';
-	for (let i = 1; i <= doc.numPages; i++)
-		text +=
-			(await (await doc.getPage(i)).getTextContent()).items.map((x) => x.str).join('\n') + '\n';
+	for (let i = 1; i <= doc.numPages; i++) {
+		const { items } = await (await doc.getPage(i)).getTextContent();
+		// Unterschnittene Schriften (macOS) kommen in Wortstücken: nur am Zeilenende trennen
+		text += items.map((x) => x.str + (x.hasEOL ? '\n' : '')).join('') + '\n';
+	}
 	return text;
 }
 
