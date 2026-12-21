@@ -10,6 +10,8 @@ Versionen nach dem Muster `HAUPT.NEBEN.FEHLER`, Vorabversionen mit `-alpha.N` bz
 - App-Sperre verbirgt auf dem Mac auch minimierte Fenster und Belege, die ohne Hauptfenster offen sind.
   Fenster lassen sich während der Sperre nicht mehr von außen zurückholen
 - Mac: „Zurück“ bei der Sicherung vor dem Beenden zeigt zuverlässig die offenen Fenster
+- Rechnungsimport: PDFs, deren Schrift in Wortstücken gespeichert ist (z. B. auf einem Mac erstellt),
+  werden richtig gelesen
 - Die Installationshinweise nennen die nötige macOS-Version und einen Weg, die Herkunft ohne
   GitHub-Befehlszeile zu prüfen
 
