@@ -1,6 +1,6 @@
 import { and, asc, count, eq, isNotNull, isNull, like, or } from 'drizzle-orm';
 import type { DB } from './db/oeffnen';
-import { kunden, rechnungen, vereinbarungen, zahlungsbedingungen } from './db/schema';
+import { angebote, kunden, rechnungen, vereinbarungen, zahlungsbedingungen } from './db/schema';
 import type { KundenWerte } from '#lib/domain/kunde.js';
 import { zieheZaehlerNach } from './nummern';
 
@@ -100,10 +100,13 @@ export function archiviereKunde(db: DB, firmaId: number, id: number, archivieren
 		.run();
 }
 
-/** Löschen nur, wenn keine Rechnung auf den Kunden verweist – sonst archivieren. */
+/** Löschen nur, wenn weder Rechnung noch Angebot auf den Kunden verweist – sonst archivieren. */
 export function loescheKunde(db: DB, firmaId: number, id: number) {
 	if (anzahlRechnungen(db, id) > 0)
 		throw new Error('Kunde hat Rechnungen und kann nur archiviert werden.');
+	const mitAngebot = db.select({ n: count() }).from(angebote).where(eq(angebote.kundeId, id)).get()!
+		.n;
+	if (mitAngebot > 0) throw new Error('Kunde hat Angebote und kann nur archiviert werden.');
 	const alsEmpfaenger = db
 		.select({ n: count() })
 		.from(vereinbarungen)

@@ -1,5 +1,5 @@
 import { ZAHLUNG_IMPORT_NOTIZ } from './importRechnungen';
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import type { DB } from './db/oeffnen';
 import {
 	artikel,
@@ -452,7 +452,8 @@ export function schliesseAb(
 			.update(rechnungen)
 			.set({
 				nummer: nr,
-				status: 'offen',
+				// Über 0 € ist nichts zu zahlen
+				status: r.summeBruttoCent === 0 ? 'bezahlt' : 'offen',
 				firmaSnapshot: eingabe.firma,
 				kundeSnapshot: eingabe.kunde,
 				steuerstatusSnapshot: status,
@@ -494,6 +495,10 @@ export function zahlungenZu(db: DB, rechnungId: number) {
 		.all();
 }
 
+/** Vollständig bezahlt? Bei negativem Rechnungsbetrag (Gutschrift) zählt die Auszahlung. */
+const istBezahlt = (bezahlt: number, brutto: number) =>
+	brutto < 0 ? bezahlt <= brutto : bezahlt >= brutto;
+
 const alsEuro = (cent: number) => formatEuro(cent).replace('\u00a0', ' ');
 
 /**
@@ -502,6 +507,7 @@ const alsEuro = (cent: number) => formatEuro(cent).replace('\u00a0', ' ');
  * Mit `vorgang` (eine beim Laden der Seite vergebene Kennung) ist der Aufruf wiederholbar: Dieselbe
  * Kennung mit denselben Angaben bucht nur einmal, mit anderen Angaben wird sie abgelehnt. Eine
  * Überzahlung oder eine zweite Zahlung mit gleichem Datum und Betrag braucht `bestaetigt`.
+ * Bei negativem Rechnungsbetrag ist die Zahlung eine Auszahlung und ebenfalls negativ.
  */
 export function erfasseZahlung(
 	db: DB,
@@ -515,7 +521,13 @@ export function erfasseZahlung(
 	if (!r) throw new Error('Rechnung nicht gefunden');
 	if (r.typ !== 'rechnung' || (r.status !== 'offen' && r.status !== 'bezahlt'))
 		throw new AktionNichtMoeglich('Für diese Rechnung kann keine Zahlung erfasst werden.');
-	if (!(z.betragCent > 0)) throw new AktionNichtMoeglich('Der Betrag muss größer als 0 sein.');
+	const gutschrift = r.summeBruttoCent < 0;
+	if (gutschrift ? !(z.betragCent < 0) : !(z.betragCent > 0))
+		throw new AktionNichtMoeglich(
+			gutschrift
+				? 'Der Rechnungsbetrag ist negativ – bitte die Auszahlung mit Minus eingeben.'
+				: 'Der Betrag muss größer als 0 sein.'
+		);
 	const vorgang = optionen.vorgang || null;
 	return db.transaction((tx) => {
 		const bisher = tx.select().from(zahlungen).where(eq(zahlungen.rechnungId, id)).all();
@@ -537,9 +549,11 @@ export function erfasseZahlung(
 		}
 		const summe = vorher + z.betragCent;
 		if (!optionen.bestaetigt) {
-			if (summe > r.summeBruttoCent)
+			const zuViel = gutschrift ? r.summeBruttoCent - summe : summe - r.summeBruttoCent;
+			const offen = gutschrift ? vorher - r.summeBruttoCent : r.summeBruttoCent - vorher;
+			if (zuViel > 0)
 				throw new ZahlungBestaetigen(
-					`Damit wären ${alsEuro(summe - r.summeBruttoCent)} mehr bezahlt als berechnet (offen sind ${alsEuro(Math.max(0, r.summeBruttoCent - vorher))}).`
+					`Damit wären ${alsEuro(zuViel)} mehr bezahlt als berechnet (offen sind ${alsEuro(Math.max(0, offen))}).`
 				);
 			if (bisher.some((x) => x.datum === z.datum && x.betragCent === z.betragCent))
 				throw new ZahlungBestaetigen('Eine Zahlung mit diesem Datum und Betrag ist schon erfasst.');
@@ -547,7 +561,7 @@ export function erfasseZahlung(
 		tx.insert(zahlungen)
 			.values({ rechnungId: id, ...z, vorgang })
 			.run();
-		const status = summe >= r.summeBruttoCent ? 'bezahlt' : 'offen';
+		const status = istBezahlt(summe, r.summeBruttoCent) ? 'bezahlt' : 'offen';
 		tx.update(rechnungen)
 			.set({ status, geaendertAm: new Date() })
 			.where(eq(rechnungen.id, id))
@@ -572,10 +586,8 @@ export function loescheZahlung(
 ) {
 	const r = holeRechnung(db, firmaId, rechnungId);
 	if (!r) throw new Error('Rechnung nicht gefunden');
-	if (r.status === 'storniert')
-		throw new AktionNichtMoeglich(
-			'Bei stornierten Rechnungen können Zahlungen nicht geändert werden.'
-		);
+	if (r.typ === 'rechnung' && r.status === 'storniert')
+		return loescheErstattung(db, firmaId, rechnungId, zahlungId, nutzerId);
 	// Entwürfe und Stornorechnungen haben keine Zahlungen – ihr Status darf sich hier nie ändern
 	if (r.typ !== 'rechnung' || (r.status !== 'offen' && r.status !== 'bezahlt'))
 		throw new AktionNichtMoeglich('Zu dieser Rechnung gibt es keine Zahlungen.');
@@ -593,7 +605,7 @@ export function loescheZahlung(
 			.get()!.s;
 		tx.update(rechnungen)
 			.set({
-				status: summe >= r.summeBruttoCent ? 'bezahlt' : 'offen',
+				status: istBezahlt(summe, r.summeBruttoCent) ? 'bezahlt' : 'offen',
 				geaendertAm: new Date()
 			})
 			.where(eq(rechnungen.id, rechnungId))
@@ -603,6 +615,103 @@ export function loescheZahlung(
 			bezugTyp: 'rechnung',
 			bezugId: rechnungId,
 			text: 'Zahlung gelöscht',
+			nutzerId
+		});
+	});
+}
+
+// ------------------------------------------------------------------ Erstattung nach Storno
+
+/**
+ * Was von einer stornierten Rechnung noch zu erstatten ist: eingegangene Zahlungen abzüglich der
+ * Erstattungen. Bei Importen können Erstattungen auch an der Stornorechnung stehen.
+ */
+export function offeneErstattungCent(db: DB, firmaId: number, r: Rechnung) {
+	if (r.typ !== 'rechnung' || r.status !== 'storniert') return 0;
+	const storno = stornoZu(db, firmaId, r.id);
+	return Math.max(0, bezahltCent(db, r.id) + (storno ? bezahltCent(db, storno.id) : 0));
+}
+
+/**
+ * Erstattung zu einer stornierten, schon bezahlten Rechnung: negative Zahlung am Original. Sie mindert
+ * die Einnahmen in EÜR und DATEV-Export im Jahr der Erstattung (Abflussprinzip); die ursprüngliche
+ * Einnahme bleibt, wo sie zugeflossen ist. `vorgang` wie bei `erfasseZahlung`.
+ */
+export function erfasseErstattung(
+	db: DB,
+	firmaId: number,
+	id: number,
+	z: { datum: string; betragCent: number; notiz: string },
+	nutzerId: number | null,
+	vorgang: string | null = null
+) {
+	const r = holeRechnung(db, firmaId, id);
+	if (!r) throw new Error('Rechnung nicht gefunden');
+	if (r.typ !== 'rechnung' || r.status !== 'storniert')
+		throw new AktionNichtMoeglich('Erstattungen gibt es nur zu stornierten Rechnungen.');
+	if (!(z.betragCent > 0)) throw new AktionNichtMoeglich('Der Betrag muss größer als 0 sein.');
+	db.transaction((tx) => {
+		const schonDa = vorgang
+			? tx.select().from(zahlungen).where(eq(zahlungen.vorgang, vorgang)).get()
+			: undefined;
+		if (schonDa) {
+			if (
+				schonDa.rechnungId === id &&
+				schonDa.datum === z.datum &&
+				schonDa.betragCent === -z.betragCent &&
+				schonDa.notiz === z.notiz
+			)
+				return;
+			throw new AktionNichtMoeglich(
+				'Diese Erstattung ist schon mit anderen Angaben gespeichert. Bitte die Seite neu öffnen und die Zahlungen prüfen.'
+			);
+		}
+		const offen = offeneErstattungCent(db, firmaId, r);
+		if (z.betragCent > offen)
+			throw new AktionNichtMoeglich(
+				`Zu erstatten sind höchstens ${alsEuro(offen)} – mehr ist zu dieser Rechnung nicht eingegangen.`
+			);
+		tx.insert(zahlungen)
+			.values({ rechnungId: id, ...z, betragCent: -z.betragCent, vorgang })
+			.run();
+		protokolliere(tx, {
+			firmaId,
+			bezugTyp: 'rechnung',
+			bezugId: id,
+			text: `Erstattung über ${alsEuro(z.betragCent)} vom ${z.datum.split('-').reverse().join('.')} erfasst`,
+			nutzerId
+		});
+	});
+}
+
+/** Nach dem Storno lassen sich nur Erstattungen wieder entfernen, eingegangene Zahlungen nicht */
+function loescheErstattung(
+	db: DB,
+	firmaId: number,
+	rechnungId: number,
+	zahlungId: number,
+	nutzerId: number | null
+) {
+	db.transaction((tx) => {
+		const geloescht = tx
+			.delete(zahlungen)
+			.where(
+				and(
+					eq(zahlungen.id, zahlungId),
+					eq(zahlungen.rechnungId, rechnungId),
+					lt(zahlungen.betragCent, 0)
+				)
+			)
+			.run();
+		if (geloescht.changes !== 1)
+			throw new AktionNichtMoeglich(
+				'Bei stornierten Rechnungen lassen sich nur Erstattungen löschen.'
+			);
+		protokolliere(tx, {
+			firmaId,
+			bezugTyp: 'rechnung',
+			bezugId: rechnungId,
+			text: 'Erstattung gelöscht',
 			nutzerId
 		});
 	});
@@ -802,14 +911,15 @@ export function markiereAusgegeben(db: DB, id: number) {
  * zuletzt vergebene Nummer, weder PDF noch XML abgerufen, keine Zahlung, nicht importiert, nicht storniert.
  */
 export function pruefeZuruecknehmen(db: DB, firmaId: number, r: Rechnung): string | null {
-	if (r.typ !== 'rechnung' || r.status !== 'offen' || !r.nummer)
-		return 'Nur offene, abgeschlossene Rechnungen.';
+	// Rechnungen über 0 € gelten mit dem Abschluss als bezahlt
+	const offen = r.status === 'offen' || (r.status === 'bezahlt' && r.summeBruttoCent === 0);
+	if (r.typ !== 'rechnung' || !offen || !r.nummer) return 'Nur offene, abgeschlossene Rechnungen.';
 	if (r.quelle === 'import') return 'Importierte Rechnungen können nicht zurückgenommen werden.';
 	if (laufendeAusgaben.has(r.id))
 		return 'Gerade wird das PDF dieser Rechnung erzeugt – danach gilt sie als ausgegeben, bitte stornieren.';
 	if (r.ausgegebenAm || r.pdfDateiId)
 		return 'Die Rechnung wurde bereits ausgegeben (PDF oder E-Rechnung heruntergeladen, angezeigt oder gedruckt) – bitte stornieren.';
-	if (bezahltCent(db, r.id) > 0) return 'Es sind bereits Zahlungen erfasst.';
+	if (bezahltCent(db, r.id) !== 0) return 'Es sind bereits Zahlungen erfasst.';
 	const k = db
 		.select()
 		.from(nummernkreise)
@@ -852,7 +962,7 @@ export function nimmAbschlussZurueck(db: DB, firmaId: number, id: number, nutzer
 			.where(
 				and(
 					eq(rechnungen.id, id),
-					eq(rechnungen.status, 'offen'),
+					eq(rechnungen.status, r.status),
 					isNull(rechnungen.ausgegebenAm),
 					isNull(rechnungen.pdfDateiId)
 				)

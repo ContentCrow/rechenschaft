@@ -67,4 +67,14 @@ describe('Word-Import', () => {
 		expect(datumAmAnfang('31.02.2024 x')).toBeNull();
 		expect(datumAmAnfang('Am 3.4.2025')).toBeNull();
 	});
+
+	it('übersteht ungültige Zeichennummern und Sonderzeichen in Kundennummern', () => {
+		const a = leseDocx(docx([p('Kaputt &#x110000; und &#99999999; aber &#252;')]));
+		expect(a[0].text).toBe('Kaputt \ufffd und \ufffd aber ü');
+		const e = ordneZu(leseDocx(docx([p('Kunde K(1', { fett: true }), p('Notiz')])), [
+			{ id: 7, name: 'Beispiel GmbH', nummer: 'K(1' },
+			{ id: 8, name: 'Muster GmbH', nummer: '.*' }
+		]);
+		expect(e[0].kundeId).toBe(7);
+	});
 });

@@ -13,8 +13,7 @@
  *  4. Der Arbeitsordner wird immer entfernt.
  */
 import { randomUUID } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { istKlartext, MIGRATIONEN, oeffneDatenbank } from './db/oeffnen';
@@ -68,8 +67,15 @@ function kopiereDatenbank(ordner: string, ziel: string) {
 	return join(ziel, DB_NAME);
 }
 
-/** Prüft einen Datenordner, ohne ihn zu verändern (auf einer Kopie). */
-export function pruefeQuellordner(ordner: string, migrationsOrdner = MIGRATIONEN): QuellPruefung {
+/**
+ * Prüft einen Datenordner, ohne ihn zu verändern (auf einer Kopie). Die Kopie ist Klartext und liegt
+ * deshalb im Datenverzeichnis, wo der nächste Start sie nach einem Absturz entfernt.
+ */
+export function pruefeQuellordner(
+	basis: string,
+	ordner: string,
+	migrationsOrdner = MIGRATIONEN
+): QuellPruefung {
 	const app = journalLaenge(migrationsOrdner);
 	const leer: QuellPruefung = { fehler: [], firmen: [], schema: { quelle: 0, app } };
 	const pfad = join(ordner, DB_NAME);
@@ -83,7 +89,7 @@ export function pruefeQuellordner(ordner: string, migrationsOrdner = MIGRATIONEN
 			]
 		};
 	let c: Database.Database | undefined;
-	const arbeit = mkdtempSync(join(tmpdir(), 'rechenschaft-pruefung-'));
+	const arbeit = join(basis, ARBEIT, randomUUID());
 	try {
 		c = new Database(kopiereDatenbank(ordner, arbeit), { readonly: true, fileMustExist: true });
 		const quelle = (
@@ -129,7 +135,7 @@ export function uebernehmeOrdner(
 		migrationsOrdner = MIGRATIONEN
 	}: { quellFirmaId?: number; migrationsOrdner?: string } = {}
 ): { tabellen: Record<string, number>; kennzahlen: Kennzahlen } {
-	const p = pruefeQuellordner(ordner, migrationsOrdner);
+	const p = pruefeQuellordner(basis, ordner, migrationsOrdner);
 	if (p.fehler.length) throw new Error(p.fehler.join(' '));
 	const firma = quellFirmaId ?? (p.firmen.length === 1 ? p.firmen[0].id : undefined);
 	if (firma === undefined || !p.firmen.some((f) => f.id === firma))

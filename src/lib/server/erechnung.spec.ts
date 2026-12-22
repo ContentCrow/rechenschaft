@@ -226,6 +226,12 @@ describe.skipIf(!SUITE || !existsSync(ordner))('KoSIT-Testsuite (nur lokal)', ()
 	});
 });
 
+it('istERechnungXml: nicht geschlossene Kommentare und Deklarationen enden ohne Schleife', () => {
+	for (const s of ['  <!-- offen', '<?xml version="1.0"', '<!--a--><!--b', '', '   '])
+		expect(istERechnungXml(Buffer.from(s)), s).toBe(false);
+	expect(istERechnungXml(Buffer.from(`<!-- Lizenz -->\n${UBL.split('?>')[1]}`))).toBe(true);
+});
+
 // Offizielle ZUGFeRD-Beispiele (z. B. aus github.com/ZUGFeRD/mustangproject,
 // library/src/test/resources/ZF252_Beispiele), nur wenn lokal vorhanden:
 // ZUGFERD_BEISPIELE=/pfad/zu/ZF252_Beispiele npx vitest --run erechnung

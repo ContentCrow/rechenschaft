@@ -23,6 +23,10 @@ jobs:
       - run: node desktop/restic-laden.mjs
       - run: npx vitest run
       - run: npm run lizenzen
+      # Bekannte Lücken in Abhängigkeiten (Bedrohungsmodell T11), auch in den Bauwerkzeugen des Pakets
+      - run: npm audit --audit-level=high
+      - run: npm audit --audit-level=high
+        working-directory: desktop
       - run: npm run build
       # E-Rechnungs-Prüfung (desktop/werkzeug/erechnung.mjs): PDF über das vorinstallierte Chrome,
       # veraPDF im Docker-Container, Werkzeuge nach pruefer.json (Prüfsummen) im Cache

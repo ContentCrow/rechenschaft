@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { userInfo } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import type { ResticZiel } from './resticAufruf';
 
@@ -55,8 +55,9 @@ export function leseZielEingabe(f: FormData): { ziel?: ZielEingabe; fehler?: str
 		const host = text(f, 'host');
 		const port = text(f, 'port') || '22';
 		const pfad = text(f, 'pfad') || '/rechenschaft';
-		if (!/^[a-z0-9._-]+$/i.test(nutzer)) return { fehler: 'Bitte den Benutzernamen angeben.' };
-		if (!/^[a-z0-9.-]+$/i.test(host)) return { fehler: 'Bitte den Servernamen angeben.' };
+		if (!/^[a-z0-9_][a-z0-9._-]*$/i.test(nutzer))
+			return { fehler: 'Bitte den Benutzernamen angeben.' };
+		if (!/^[a-z0-9][a-z0-9.-]*$/i.test(host)) return { fehler: 'Bitte den Servernamen angeben.' };
 		if (!/^\d{1,5}$/.test(port) || Number(port) > 65535)
 			return { fehler: 'Der Port ist ungültig.' };
 		if (/[\s"'`$;|&]/.test(pfad))
@@ -77,74 +78,77 @@ export function leseZielEingabe(f: FormData): { ziel?: ZielEingabe; fehler?: str
 	return { fehler: 'Unbekannte Art des Ziels.' };
 }
 
-/** ssh-keygen des Systems (Windows: OpenSSH aus System32, sonst aus dem PATH) */
-function sshProgramm(name: 'ssh' | 'ssh-keygen') {
+/** ssh des Systems (Windows: OpenSSH aus System32, sonst aus dem PATH) */
+function sshProgramm() {
 	if (process.platform === 'win32') {
-		const p = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'OpenSSH', `${name}.exe`);
+		const p = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'OpenSSH', 'ssh.exe');
 		if (existsSync(p)) return p;
 	}
-	return name;
+	return 'ssh';
 }
 
-/** Neues Schlüsselpaar (ed25519) für ein SFTP-Ziel; der öffentliche Teil kommt zum Anbieter */
-export function erzeugeSshSchluessel(): { privat: string; oeffentlich: string } {
-	const ordner = mkdtempSync(join(tmpdir(), 'rs-ssh-'));
-	try {
-		const datei = join(ordner, 'schluessel');
-		const r = spawnSync(
-			sshProgramm('ssh-keygen'),
-			['-q', '-t', 'ed25519', '-N', '', '-C', 'rechenschaft-sicherung', '-f', datei],
-			{
-				windowsHide: true,
-				encoding: 'utf8'
-			}
-		);
-		if (r.status !== 0 || !existsSync(datei))
-			throw new Error('Es konnte kein Schlüssel erzeugt werden (OpenSSH fehlt?).');
-		return {
-			privat: readFileSync(datei, 'utf8'),
-			oeffentlich: readFileSync(`${datei}.pub`, 'utf8').trim()
-		};
-	} finally {
-		rmSync(ordner, { recursive: true, force: true });
-	}
+/**
+ * Ordner nur für den angemeldeten Benutzer. Unter Windows wirkt `mode` nicht: Die Dateien erben die
+ * Rechte des Datenordners, und ssh lehnt Schlüssel und Einstellungen ab, die andere lesen dürfen.
+ */
+function schuetzeOrdner(ordner: string) {
+	mkdirSync(ordner, { recursive: true, mode: 0o700 });
+	if (process.platform !== 'win32') return;
+	const { USERDOMAIN, USERNAME, SystemRoot } = process.env;
+	const benutzer = `${USERDOMAIN ? `${USERDOMAIN}\\` : ''}${USERNAME || userInfo().username}`;
+	spawnSync(
+		join(SystemRoot ?? 'C:\\Windows', 'System32', 'icacls.exe'),
+		[ordner, '/inheritance:r', '/grant:r', `${benutzer}:(OI)(CI)F`],
+		{ windowsHide: true, stdio: 'ignore' }
+	);
 }
 
 const zitiere = (s: string) => `"${s.replace(/"/g, '')}"`;
+/** Dateipfad in einer ssh_config: „/“ geht auch unter Windows, „%“ leitet sonst Platzhalter ein */
+const sshPfad = (s: string) =>
+	zitiere((process.platform === 'win32' ? s.replace(/\\/g, '/') : s).replace(/%/g, '%%'));
+/** restic liest den Wert von `-o` als CSV-Zeile: als ein Feld mit verdoppelten Anführungszeichen */
+const resticOption = (s: string) => `"${s.replace(/"/g, '""')}"`;
 
 /**
- * Für SFTP: Schlüsseldatei nur für die Dauer des Aufrufs (in <basis>/sicherung-ssh, nur für den
- * Benutzer lesbar) und die passende ssh-Kommandozeile für restic. Bekannte Server in einer
- * eigenen known_hosts; beim ersten Kontakt wird der Serverschlüssel übernommen und danach geprüft.
+ * Für SFTP: Schlüsseldatei und ssh-Einstellungen nur für die Dauer des Aufrufs (in
+ * <basis>/sicherung-ssh, nur für den Benutzer lesbar) und die passende ssh-Kommandozeile für restic.
+ * Bekannte Server in einer eigenen known_hosts; beim ersten Kontakt wird der Serverschlüssel
+ * übernommen und danach geprüft.
+ *
+ * Die Einstellungen stehen in einer Datei statt in `-o …`: restic zerlegt die Kommandozeile selbst und
+ * trennt dabei auch an Anführungszeichen mitten im Wort (`UserKnownHostsFile="…"` ergäbe zwei Teile).
  */
 export function sftpVorbereitung(basis: string, ziel: ResticZiel) {
 	if (ziel.art !== 'sftp' || !ziel.zugang?.privat)
 		return { vorweg: [] as string[], aufraeumen: () => undefined };
+	const server = /^sftp:([^@]+@[^:]+):/.exec(ziel.adresse)?.[1];
+	if (!server) throw new Error('Die Adresse des SFTP-Ziels ist ungültig.');
 	const ordner = join(basis, 'sicherung-ssh');
-	mkdirSync(ordner, { recursive: true, mode: 0o700 });
-	const datei = join(ordner, `schluessel-${randomBytes(6).toString('hex')}`);
-	writeFileSync(datei, ziel.zugang.privat.replace(/\r\n/g, '\n').trimEnd() + '\n', { mode: 0o600 });
-	const ziel2 = /^sftp:([^@]+)@([^:]+):/.exec(ziel.adresse);
-	const befehl = [
-		zitiere(sshProgramm('ssh')),
-		'-i',
-		zitiere(datei),
-		'-p',
-		ziel.zugang.port ?? '22',
-		'-o',
-		'BatchMode=yes',
-		'-o',
-		'StrictHostKeyChecking=accept-new',
-		'-o',
-		`UserKnownHostsFile=${zitiere(join(ordner, 'known_hosts'))}`,
-		'-o',
-		'IdentitiesOnly=yes',
-		`${ziel2?.[1]}@${ziel2?.[2]}`,
-		'-s',
-		'sftp'
-	].join(' ');
+	schuetzeOrdner(ordner);
+	const schluessel = join(ordner, `schluessel-${randomBytes(6).toString('hex')}`);
+	const einstellungen = `${schluessel}.conf`;
+	writeFileSync(schluessel, ziel.zugang.privat.replace(/\r\n/g, '\n').trimEnd() + '\n', {
+		mode: 0o600
+	});
+	writeFileSync(
+		einstellungen,
+		[
+			`Port ${ziel.zugang.port ?? '22'}`,
+			`IdentityFile ${sshPfad(schluessel)}`,
+			'IdentitiesOnly yes',
+			'BatchMode yes',
+			'StrictHostKeyChecking accept-new',
+			`UserKnownHostsFile ${sshPfad(join(ordner, 'known_hosts'))}`,
+			''
+		].join('\n'),
+		{ mode: 0o600 }
+	);
+	const befehl = `${zitiere(sshProgramm())} -F ${zitiere(einstellungen)} ${server} -s sftp`;
 	return {
-		vorweg: ['-o', `sftp.command=${befehl}`],
-		aufraeumen: () => rmSync(datei, { force: true })
+		vorweg: ['-o', resticOption(`sftp.command=${befehl}`)],
+		aufraeumen: () => {
+			for (const d of [schluessel, einstellungen]) rmSync(d, { force: true });
+		}
 	};
 }

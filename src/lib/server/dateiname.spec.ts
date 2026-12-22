@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { istGenerischerName } from './dateiname';
+import { inhaltsDisposition, istGenerischerName } from './dateiname';
 import { oeffneDatenbank } from './db/oeffnen';
 import { richteEin } from './einrichtung';
 import { speichereAusgabe } from './ausgaben';
@@ -62,4 +62,28 @@ it('benennt Kamerafotos nach Beleg-Nr., Empfänger und Datum', async () => {
 		'007_Bäckerei Süß_2026-11-01_2.jpg',
 		'Quittung Bäcker.pdf'
 	]);
+});
+
+describe('inhaltsDisposition', () => {
+	it('ist für jeden Namen ein gültiger Header und trägt den vollen Namen kodiert', () => {
+		for (const name of [
+			'Rechnung 2026–001.pdf',
+			'Müller & Söhne (€).pdf',
+			'日本.pdf',
+			'halb\ud800.pdf',
+			'a"b\r\nSet-Cookie: x=1.pdf'
+		]) {
+			const wert = inhaltsDisposition(name);
+			expect(new Headers({ 'content-disposition': wert }).get('content-disposition')).toBe(wert);
+			expect(wert).toMatch(
+				/^attachment; filename="[\x20-\x21\x23-\x7e]*"; filename\*=UTF-8''[^\s"]+$/
+			);
+		}
+		expect(decodeURIComponent(inhaltsDisposition('2026–001.pdf').split("''")[1])).toBe(
+			'2026–001.pdf'
+		);
+		expect(inhaltsDisposition('a.pdf', true)).toBe(
+			`inline; filename="a.pdf"; filename*=UTF-8''a.pdf`
+		);
+	});
 });

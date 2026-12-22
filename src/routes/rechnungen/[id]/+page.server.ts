@@ -8,12 +8,14 @@ import {
 	AktionNichtMoeglich,
 	bezahltCent,
 	dokumentEingabe,
+	erfasseErstattung,
 	erfasseZahlung,
 	holeRechnung,
 	kopiere,
 	loescheEntwurf,
 	loescheZahlung,
 	nimmAbschlussZurueck,
+	offeneErstattungCent,
 	pruefeZuruecknehmen,
 	storniere,
 	stornoZu,
@@ -100,6 +102,8 @@ export const load: PageServerLoad = ({ locals, params, url }) => {
 			return x ? { id: x.id, nummer: x.nummer } : null;
 		})(),
 		zahlungen: zahlungenZu(db, r.id),
+		/** Nach dem Storno noch nicht erfasste Erstattung (an der Rechnung und an der Stornorechnung) */
+		erstattungOffenCent: offeneErstattungCent(db, firmaId, original ?? r),
 		zuruecknehmenGrund: r.status === 'entwurf' ? 'Entwurf' : pruefeZuruecknehmen(db, firmaId, r),
 		/** Kennung für den Abschluss: ein doppelt gesendetes Formular schließt nur einmal ab. */
 		vorgang: r.status === 'entwurf' ? randomUUID() : null,
@@ -153,7 +157,7 @@ export const actions = {
 					bestaetigt: f.get('bestaetigt') === 'on'
 				}
 			);
-			const rest = r.summeBruttoCent - e.bezahltCent;
+			const rest = (r.summeBruttoCent - e.bezahltCent) * (r.summeBruttoCent < 0 ? -1 : 1);
 			return {
 				bereich: 'zahlung',
 				zahlungErfasst:
@@ -171,6 +175,36 @@ export const actions = {
 				fehler: e.message,
 				bestaetigen: e instanceof ZahlungBestaetigen
 			});
+		}
+	},
+	erstattung: async ({ request, locals, params }) => {
+		const r = rechnungOder404(locals.nutzer!.firmaId, params.id);
+		const f = await request.formData();
+		const datum = String(f.get('datum') ?? '');
+		if (!istIsoDatum(datum))
+			return fail(400, { bereich: 'erstattung', fehler: 'Bitte ein gültiges Datum angeben.' });
+		let betragCent: number;
+		try {
+			betragCent = parseBetragCent(String(f.get('betrag') ?? ''));
+		} catch {
+			return fail(400, { bereich: 'erstattung', fehler: 'Betrag ist keine gültige Zahl.' });
+		}
+		try {
+			erfasseErstattung(
+				db,
+				locals.nutzer!.firmaId,
+				r.id,
+				{ datum, betragCent, notiz: String(f.get('notiz') ?? '').trim() },
+				locals.nutzer!.id,
+				String(f.get('vorgang') ?? '') || null
+			);
+			return {
+				bereich: 'erstattung',
+				zahlungErfasst: `Erstattung über ${formatEuro(betragCent)} erfasst.`
+			};
+		} catch (e) {
+			if (!(e instanceof AktionNichtMoeglich)) throw e;
+			return fail(400, { bereich: 'erstattung', fehler: e.message });
 		}
 	},
 	zahlungLoeschen: async ({ request, locals, params }) => {

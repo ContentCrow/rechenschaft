@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -111,11 +111,13 @@ describe('Übernahme eines Datenordners', { timeout: 30_000 }, () => {
 	it('übernimmt alles, Kennzahlen gleich, Quelle unverändert, kein zweites Mal', async () => {
 		const q = await quelle();
 		const vorher = hashVon(join(q, 'rechenschaft.db'));
-		const pruefung = pruefeQuellordner(q);
+		const zielOrdner = mkdtempSync(join(tmpdir(), 'rs-ziel-'));
+		const pruefung = pruefeQuellordner(zielOrdner, q);
 		expect(pruefung.fehler).toEqual([]);
 		expect(pruefung.firmen).toMatchObject([{ id: 1, name: 'Beispiel GmbH', rechnungen: 1 }]);
+		// Die Klartext-Kopie zum Prüfen lag im Datenverzeichnis und ist wieder weg
+		expect(readdirSync(join(zielOrdner, 'uebernahme-tmp'))).toEqual([]);
 
-		const zielOrdner = mkdtempSync(join(tmpdir(), 'rs-ziel-'));
 		const ziel = await instanz(zielOrdner);
 		const r = uebernehmeOrdner(ziel.db, zielOrdner, 1, q, ziel.nutzerId);
 		expect(r.tabellen.rechnungen).toBe(1);
@@ -159,15 +161,16 @@ describe('Übernahme eines Datenordners', { timeout: 30_000 }, () => {
 
 	it('erkennt fehlende, verschlüsselte und neuere Quellen', async () => {
 		const leer = mkdtempSync(join(tmpdir(), 'rs-leer-'));
-		expect(pruefeQuellordner(leer).fehler[0]).toMatch(/keine rechenschaft\.db/);
+		const basis = mkdtempSync(join(tmpdir(), 'rs-ziel-'));
+		expect(pruefeQuellordner(basis, leer).fehler[0]).toMatch(/keine rechenschaft\.db/);
 		writeFileSync(join(leer, 'rechenschaft.db'), Buffer.alloc(4096, 7));
-		expect(pruefeQuellordner(leer).fehler[0]).toMatch(/verschlüsselt/);
+		expect(pruefeQuellordner(basis, leer).fehler[0]).toMatch(/verschlüsselt/);
 		const q = await quelle();
 		const db = oeffneDatenbank(join(q, 'rechenschaft.db'));
 		db.$client
 			.prepare('INSERT INTO __drizzle_migrations (hash, created_at) VALUES (?, ?)')
 			.run('zukunft', Date.now() + 1e9);
 		db.$client.close();
-		expect(pruefeQuellordner(q).fehler.join(' ')).toMatch(/neueren Rechenschaft-Version/);
+		expect(pruefeQuellordner(basis, q).fehler.join(' ')).toMatch(/neueren Rechenschaft-Version/);
 	});
 });

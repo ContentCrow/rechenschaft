@@ -7,6 +7,7 @@ import {
 	AktionNichtMoeglich,
 	beginneAusgabe,
 	dokumentEingabe,
+	erfasseErstattung,
 	erfasseZahlung,
 	erstelleEntwurf,
 	holeRechnung,
@@ -15,6 +16,7 @@ import {
 	loescheEntwurf,
 	loescheZahlung,
 	NichtBearbeitbarFehler,
+	offeneErstattungCent,
 	nimmAbschlussZurueck,
 	positionenZu,
 	pruefeZuruecknehmen,
@@ -26,6 +28,8 @@ import {
 	zahlungenZu
 } from './rechnungen';
 import { rechnungen as rTab } from './db/schema';
+import { euerBericht } from './euer';
+import { datevBuchungen, leseDatevEinstellungen } from './datevExport';
 import { parsePositionen, baueDokument } from '#lib/domain/rechnung.js';
 
 let db: DB;
@@ -71,7 +75,7 @@ beforeEach(async () => {
 		.get().id;
 });
 
-function befuellen(id: number) {
+function befuellen(id: number, preis = '2.000') {
 	const { positionen } = parsePositionen(
 		[
 			{
@@ -82,7 +86,7 @@ function befuellen(id: number) {
 				menge: '1',
 				einheitName: 'Stk.',
 				einheitCode: 'H87',
-				preis: '2.000',
+				preis,
 				rabatt: ''
 			}
 		],
@@ -323,5 +327,114 @@ describe('Zahlung, Storno, Kopie, Zurücknehmen', () => {
 		fertig(); // doppelt aufgerufen: zählt nur einmal
 		nimmAbschlussZurueck(db, firmaId, r.id, nutzerId);
 		expect(holeRechnung(db, firmaId, r.id)!.status).toBe('entwurf');
+	});
+});
+
+describe('Erstattung nach Storno', () => {
+	const bezahltUndStorniert = () => {
+		const r = erstelleEntwurf(db, firmaId, nutzerId);
+		befuellen(r.id);
+		schliesseAb(db, firmaId, r.id, nutzerId);
+		erfasseZahlung(
+			db,
+			firmaId,
+			r.id,
+			{ datum: '2026-11-05', betragCent: 200000, notiz: '' },
+			nutzerId
+		);
+		storniere(db, firmaId, r.id, 'Termin abgesagt', nutzerId);
+		return r.id;
+	};
+	const offen = (id: number) => offeneErstattungCent(db, firmaId, holeRechnung(db, firmaId, id)!);
+	const einnahmen = (jahr: number) => euerBericht(db, firmaId, jahr).ergebnis.summeEinnahmen;
+
+	it('mindert die Einnahmen im Jahr der Erstattung, das Jahr der Zahlung bleibt', () => {
+		const id = bezahltUndStorniert();
+		expect(offen(id)).toBe(200000);
+		expect(einnahmen(2026)).toBe(200000);
+		erfasseErstattung(
+			db,
+			firmaId,
+			id,
+			{ datum: '2027-01-10', betragCent: 150000, notiz: '' },
+			nutzerId
+		);
+		expect(offen(id)).toBe(50000);
+		expect(einnahmen(2026)).toBe(200000);
+		expect(einnahmen(2027)).toBe(-150000);
+		expect(holeRechnung(db, firmaId, id)!.status).toBe('storniert');
+
+		// DATEV: Rückzahlung vom Geldkonto, Erlöse im Soll gemindert
+		const { buchungen } = datevBuchungen(db, firmaId, 2027, leseDatevEinstellungen(db, firmaId));
+		expect(buchungen).toHaveLength(1);
+		expect(buchungen[0]).toMatchObject({ cent: 150000, seite: 'H', datum: '2027-01-10' });
+	});
+
+	it('nie mehr als eingegangen, doppeltes Absenden bucht einmal, nur Erstattungen sind löschbar', () => {
+		const id = bezahltUndStorniert();
+		const z = { datum: '2026-12-01', betragCent: 200000, notiz: '' };
+		expect(() =>
+			erfasseErstattung(db, firmaId, id, { ...z, betragCent: 200001 }, nutzerId)
+		).toThrow(/höchstens/);
+		expect(() => erfasseErstattung(db, firmaId, id, { ...z, betragCent: 0 }, nutzerId)).toThrow(
+			AktionNichtMoeglich
+		);
+		erfasseErstattung(db, firmaId, id, z, nutzerId, 'vorgang-1');
+		erfasseErstattung(db, firmaId, id, z, nutzerId, 'vorgang-1');
+		expect(() =>
+			erfasseErstattung(db, firmaId, id, { ...z, betragCent: 100 }, nutzerId, 'vorgang-1')
+		).toThrow(/anderen Angaben/);
+		const [eingang, erstattung] = zahlungenZu(db, id);
+		expect([eingang.betragCent, erstattung.betragCent]).toEqual([200000, -200000]);
+		expect(offen(id)).toBe(0);
+		expect(() => loescheZahlung(db, firmaId, id, eingang.id, nutzerId)).toThrow(/nur Erstattungen/);
+		loescheZahlung(db, firmaId, id, erstattung.id, nutzerId);
+		expect(offen(id)).toBe(200000);
+	});
+
+	it('nur zu stornierten Rechnungen', () => {
+		const r = erstelleEntwurf(db, firmaId, nutzerId);
+		befuellen(r.id);
+		schliesseAb(db, firmaId, r.id, nutzerId);
+		expect(() =>
+			erfasseErstattung(
+				db,
+				firmaId,
+				r.id,
+				{ datum: '2026-12-01', betragCent: 1, notiz: '' },
+				nutzerId
+			)
+		).toThrow(/stornierten/);
+	});
+});
+
+describe('Rechnungen über 0 € und mit negativem Betrag', () => {
+	it('0 €: mit dem Abschluss bezahlt, Rücknahme bleibt möglich', () => {
+		const r = erstelleEntwurf(db, firmaId, nutzerId);
+		befuellen(r.id, '0');
+		schliesseAb(db, firmaId, r.id, nutzerId);
+		const fertig = holeRechnung(db, firmaId, r.id)!;
+		expect(fertig.status).toBe('bezahlt');
+		expect(pruefeZuruecknehmen(db, firmaId, fertig)).toBeNull();
+		nimmAbschlussZurueck(db, firmaId, r.id, nutzerId);
+		expect(holeRechnung(db, firmaId, r.id)!.status).toBe('entwurf');
+	});
+
+	it('negativ: offen, bis die Auszahlung erfasst ist', () => {
+		const r = erstelleEntwurf(db, firmaId, nutzerId);
+		befuellen(r.id, '-100');
+		schliesseAb(db, firmaId, r.id, nutzerId);
+		const status = () => holeRechnung(db, firmaId, r.id)!.status;
+		const zahle = (betragCent: number) =>
+			erfasseZahlung(db, firmaId, r.id, { datum: '2026-11-05', betragCent, notiz: '' }, nutzerId);
+		expect(status()).toBe('offen');
+		expect(() => zahle(100)).toThrow(/mit Minus/);
+		zahle(-4000);
+		expect(status()).toBe('offen');
+		expect(() => zahle(-6001)).toThrow(ZahlungBestaetigen);
+		zahle(-6000);
+		expect(status()).toBe('bezahlt');
+		loescheZahlung(db, firmaId, r.id, zahlungenZu(db, r.id)[0].id, nutzerId);
+		expect(status()).toBe('offen');
 	});
 });

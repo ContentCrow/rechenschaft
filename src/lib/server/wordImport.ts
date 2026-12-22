@@ -26,12 +26,12 @@ export interface Absatz {
 }
 
 const ENTITAETEN: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+/** Ungültige Zeichennummern (beschädigte Datei) werden zum Ersatzzeichen statt zum Fehler */
+const zeichen = (n: number) => (n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '\ufffd');
 const entschluesseln = (s: string) =>
 	s.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, e: string) =>
 		e[0] === '#'
-			? String.fromCodePoint(
-					e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : Number(e.slice(1))
-				)
+			? zeichen(e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : Number(e.slice(1)))
 			: (ENTITAETEN[e] ?? m)
 	);
 
@@ -112,6 +112,10 @@ const norm = (s: string) =>
 		.replace(/[^a-z0-9]+/g, ' ')
 		.trim();
 
+/** Kunden-Nr. als eigene Zahl im Text; Sonderzeichen in der Nummer sind wörtlich gemeint */
+const nummerMuster = (nummer: string) =>
+	new RegExp(`(^|\\D)${nummer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\D|$)`);
+
 export interface WordEintrag {
 	typ: 'notiz' | 'todo' | 'ueberspringen';
 	kundeId: number | null;
@@ -129,7 +133,7 @@ export function ordneZu(
 	const findeKunde = (t: string) => {
 		const n = norm(t);
 		if (!n) return null;
-		const nr = kunden.find((k) => new RegExp(`(^|\\D)${k.nummer}(\\D|$)`).test(t));
+		const nr = kunden.find((k) => nummerMuster(k.nummer).test(t));
 		if (nr) return nr.id;
 		const treffer = kundenNorm.filter((k) => n.includes(k.n) || (n.length >= 4 && k.n.includes(n)));
 		// eindeutig oder längster Name gewinnt

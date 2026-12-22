@@ -3,7 +3,8 @@ import { fail } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.js';
 import { DATEN_VERZEICHNIS } from '#lib/server/datenVerzeichnis.js';
 import { resticProgramm, type ResticZiel } from '#lib/server/resticAufruf.js';
-import { erzeugeSshSchluessel, leseZielEingabe } from '#lib/server/sicherungsZiele.js';
+import { leseZielEingabe } from '#lib/server/sicherungsZiele.js';
+import { erzeugeSshSchluessel } from '#lib/server/sshSchluessel.js';
 import {
 	bereiteWiederherstellungVor,
 	leseSchluessel,

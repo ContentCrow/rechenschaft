@@ -223,6 +223,7 @@ export function analysiereTeilImport(db: DB, firmaId: number, zipPfad: string) {
 			return abschliessen(e);
 		})
 	});
+	const artikelNeu = new Set<string>();
 	const einheitenListe = db.select().from(einheiten).where(eq(einheiten.firmaId, firmaId)).all();
 	const einheitId = (name: string) =>
 		einheitenListe.find((x) => x.name.toLowerCase() === name.toLowerCase())?.id ?? null;
@@ -235,6 +236,8 @@ export function analysiereTeilImport(db: DB, firmaId: number, zipPfad: string) {
 			if (w.einheit && !einheitId(w.einheit))
 				e.hinweise.push(`Einheit „${w.einheit}“ unbekannt – ohne Einheit importiert`);
 			if (r.ok && existiert(artikel, r.werte.nummer)) e.aktion = 'vorhanden';
+			else if (artikelNeu.has(r.werte.nummer)) e.fehler.push('Artikelnummer doppelt in der Datei');
+			artikelNeu.add(r.werte.nummer);
 			return abschliessen(e);
 		})
 	});
@@ -535,7 +538,7 @@ export function importiereTeil(
 			const status: 'offen' | 'bezahlt' | 'storniert' = storno
 				? 'storniert'
 				: (w.status as 'offen' | 'bezahlt' | 'storniert') ||
-					(gezahlt >= brutto && brutto > 0 ? 'bezahlt' : 'offen');
+					(gezahlt >= brutto && brutto >= 0 ? 'bezahlt' : 'offen');
 			const stornoZu =
 				storno && w.storno_zu
 					? (rechnungIds.get(w.storno_zu) ??
@@ -622,7 +625,7 @@ export function importiereTeil(
 					.run();
 				zaehle('zahlungen');
 			}
-			if (!eigeneZahlungen.length && status === 'bezahlt')
+			if (!eigeneZahlungen.length && status === 'bezahlt' && brutto !== 0)
 				tx.insert(zahlungen)
 					.values({
 						rechnungId: r.id,

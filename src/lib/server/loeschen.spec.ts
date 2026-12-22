@@ -1,13 +1,13 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { oeffneDatenbank, type DB } from './db/oeffnen';
 import { richteEin, istEingerichtet } from './einrichtung';
 import { legeDemoNutzerAn } from './demodaten';
 import { loescheKonto, setzeDatenZurueck } from './loeschen';
 import { TABELLEN } from './vollexport';
-import { firmen, nutzer } from './db/schema';
+import { firmen, nutzer, sicherungEinstellungen, sicherungsZiele } from './db/schema';
 
 /** Protokollzeilen wie aus dem Serverbetrieb (Tabellen bleiben im Schema, z. B. nach einer Übernahme). */
 const protokolliereAnmeldung = (db: DB, a: { email: string; nutzerId: number; ergebnis: string }) =>
@@ -209,5 +209,41 @@ describe('Daten zurücksetzen und Konto löschen', () => {
 			'benachrichtigungen'
 		])
 			expect(zahl(db, `SELECT count(*) AS n FROM "${t}"`), t).toBe(0);
+	});
+
+	it('Zurücksetzen und Konto löschen lassen keine Kopien und Zugangsdaten zurück', async () => {
+		const { db, basis } = await aufbau();
+		const lege = (pfad: string) => {
+			mkdirSync(dirname(join(basis, pfad)), { recursive: true });
+			writeFileSync(join(basis, pfad), 'x');
+		};
+		const kopien = [
+			'vor-wiederherstellung-2026-12-01/rechenschaft.db',
+			'export-stand-abc/rechenschaft.db',
+			'sicherung-stand/rechenschaft.db',
+			'sicherung-probe/rechenschaft.db'
+		];
+		const zugang = ['sicherung-ssh/known_hosts', 'sicherung-cache/x', 'wiederhergestellt.json'];
+		[...kopien, ...zugang, 'schluessel.bin'].forEach(lege);
+		db.insert(sicherungsZiele)
+			.values({ art: 'ordner', name: 'Platte', adresse: 'X:\\Sicherung' })
+			.run();
+		db.insert(sicherungEinstellungen)
+			.values({ id: 1, passwort: 'geheim' })
+			.onConflictDoNothing()
+			.run();
+
+		setzeDatenZurueck(db, basis, 1);
+		for (const k of kopien) expect(existsSync(join(basis, k)), k).toBe(false);
+		// Die Datensicherung bleibt nach dem Zurücksetzen eingerichtet
+		expect(db.select().from(sicherungsZiele).all()).toHaveLength(1);
+		expect(existsSync(join(basis, zugang[0]))).toBe(true);
+
+		kopien.forEach(lege);
+		loescheKonto(db, basis, 1);
+		for (const k of [...kopien, ...zugang]) expect(existsSync(join(basis, k)), k).toBe(false);
+		expect(existsSync(join(basis, 'schluessel.bin'))).toBe(true);
+		expect(db.select().from(sicherungsZiele).all()).toEqual([]);
+		expect(db.select().from(sicherungEinstellungen).all()).toEqual([]);
 	});
 });

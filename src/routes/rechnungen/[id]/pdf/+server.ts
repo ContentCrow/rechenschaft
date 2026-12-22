@@ -2,6 +2,7 @@ import { error } from '@sveltejs/kit';
 import { db } from '#lib/server/db/index.js';
 import { holeRechnung, markiereAusgegeben } from '#lib/server/rechnungen.js';
 import { leseDatei } from '#lib/server/dateien.js';
+import { inhaltsDisposition } from '#lib/server/dateiname.js';
 import { DATEN_VERZEICHNIS } from '#lib/server/datenVerzeichnis.js';
 import { protokolliere } from '#lib/server/aktivitaeten.js';
 import {
@@ -16,7 +17,7 @@ function antwort(inhalt: Buffer, dateiname: string, inline: boolean) {
 	return new Response(new Uint8Array(inhalt), {
 		headers: {
 			'Content-Type': 'application/pdf',
-			'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename="${dateiname}"`,
+			'Content-Disposition': inhaltsDisposition(dateiname, inline),
 			'Cache-Control': 'private, no-store'
 		}
 	});

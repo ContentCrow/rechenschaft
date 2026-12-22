@@ -29,7 +29,7 @@ export const actions = {
 	ordnerPruefen: async ({ request }) => {
 		const { pfad } = await ordnerAus(request);
 		if (!pfad) return fail(400, { ordnerFehler: 'Bitte einen Ordner wählen.' });
-		return { ordner: { pfad, ...pruefeQuellordner(pfad) } };
+		return { ordner: { pfad, ...pruefeQuellordner(DATEN_VERZEICHNIS, pfad) } };
 	},
 	/** Desktop: übernehmen – alles oder nichts, die Quelle bleibt unverändert */
 	ordnerUebernehmen: async ({ request, locals }) => {
@@ -40,7 +40,7 @@ export const actions = {
 			});
 		} catch (e) {
 			return fail(400, {
-				ordner: { pfad, ...pruefeQuellordner(pfad) },
+				ordner: { pfad, ...pruefeQuellordner(DATEN_VERZEICHNIS, pfad) },
 				ordnerFehler: `Übernahme abgebrochen, es wurde nichts gespeichert: ${(e as Error).message}`
 			});
 		}

@@ -12,6 +12,23 @@ export function sichererName(s: string, max = 90) {
 	return t || 'Beleg';
 }
 
+/**
+ * Content-Disposition mit beliebigem Dateinamen. Header kennen nur Latin-1: Zeichen wie „–“ (etwa aus
+ * dem Nummernkreis) ließen die Antwort scheitern. Der volle Name steht deshalb kodiert in `filename*`.
+ */
+export function inhaltsDisposition(name: string, anzeigen = false) {
+	const n = name
+		// eslint-disable-next-line no-control-regex -- Steuerzeichen gehören nicht in Dateinamen
+		.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
+		.replace(/[\ud800-\udfff]/gu, '_'); // halbe Zeichenpaare kann encodeURIComponent nicht kodieren
+	const einfach = n.replace(/[^\x20-\x7e]/g, '_');
+	const kodiert = encodeURIComponent(n).replace(
+		/['()*]/g,
+		(z) => `%${z.charCodeAt(0).toString(16).toUpperCase()}`
+	);
+	return `${anzeigen ? 'inline' : 'attachment'}; filename="${einfach}"; filename*=UTF-8''${kodiert}`;
+}
+
 export const endung = (name: string, mime: string) =>
 	/\.[a-z0-9]{2,4}$/i.exec(name)?.[0].toLowerCase() ??
 	({

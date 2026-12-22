@@ -10,6 +10,7 @@ import {
 	ueberlagere,
 	verwerfeDruckToken
 } from '#lib/server/pdf.js';
+import { inhaltsDisposition } from '#lib/server/dateiname.js';
 import { ladeAngebotDokument } from '#lib/server/dokument.js';
 import type { RequestHandler } from './$types';
 
@@ -45,7 +46,7 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
 	return new Response(new Uint8Array(pdf), {
 		headers: {
 			'Content-Type': 'application/pdf',
-			'Content-Disposition': `${url.searchParams.get('anzeigen') === '1' ? 'inline' : 'attachment'}; filename="${name}"`,
+			'Content-Disposition': inhaltsDisposition(name, url.searchParams.get('anzeigen') === '1'),
 			'Cache-Control': 'private, no-store'
 		}
 	});

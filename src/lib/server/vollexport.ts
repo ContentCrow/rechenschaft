@@ -92,7 +92,18 @@ export const NICHT_EXPORTIERT = [
 ];
 
 /** Fachdaten, die beim Import noch nicht vorhanden sein dürfen. */
-const MUSS_LEER_SEIN = ['kunden', 'artikel', 'rechnungen', 'ausgaben', 'anlagen', 'finanzierungen'];
+const MUSS_LEER_SEIN = [
+	'kunden',
+	'artikel',
+	'rechnungen',
+	'angebote',
+	'ausgaben',
+	'anlagen',
+	'finanzierungen',
+	'notizen',
+	'todos',
+	'zeiten'
+];
 
 type Spalte = { name: string; type: string; notnull: number; dflt_value: unknown };
 const spaltenVon = (db: DB, t: string) =>
@@ -283,6 +294,8 @@ export function vollExportEintraege(
 	function* eintraege(): Generator<ZipEintrag> {
 		const warnungen: string[] = [];
 		const g = sammle(db, basis, firmaId);
+		// Im selben Zug wie die Tabellen: Später könnten sich die Daten schon geändert haben
+		const zahlen = kennzahlen(db, firmaId);
 		const hashes: Record<string, string> = {};
 		const profile: Record<string, number> = {};
 		yield { name: 'LIESMICH.txt', inhalt: Buffer.from(LIESMICH, 'utf8'), datum: jetzt };
@@ -323,7 +336,7 @@ export function vollExportEintraege(
 			dateien: enthalten,
 			hashes,
 			profile,
-			kennzahlen: kennzahlen(db, firmaId),
+			kennzahlen: zahlen,
 			warnungen
 		};
 		ergebnis.manifest = manifest;
@@ -417,7 +430,13 @@ export function leseExport(zipPfad: string): Paket {
 	return { manifest, tabellen, dateien };
 }
 
-export function analysiereVollImport(db: DB, firmaId: number, quelle: string | Paket) {
+export function analysiereVollImport(
+	db: DB,
+	firmaId: number,
+	quelle: string | Paket,
+	/** Aus einer Exportdatei (dann gilt ihr Manifest als Vertrag), nicht direkt aus einer Datenbank */
+	ausDatei = typeof quelle === 'string'
+) {
 	const fehler: string[] = [];
 	const hinweise: string[] = [];
 	let g: Paket;
@@ -469,7 +488,7 @@ export function analysiereVollImport(db: DB, firmaId: number, quelle: string | P
 	});
 
 	// Ab Version 2 ist das Manifest vollständig: dann gilt es als Vertrag (Prüfberichte 23.11.2026)
-	if (typeof quelle === 'string' && g.manifest.version >= 2) {
+	if (ausDatei && g.manifest.version >= 2) {
 		if (!g.manifest.kennzahlen)
 			fehler.push('Das Manifest ist unvollständig (Kennzahlen fehlen) – Export beschädigt?');
 		for (const [name, anzahl] of Object.entries(g.manifest.tabellen ?? {})) {
@@ -531,7 +550,7 @@ export function importiereVoll(
 	erwartet?: Kennzahlen
 ) {
 	const g = typeof quelle === 'string' ? leseExport(quelle) : quelle;
-	const a = analysiereVollImport(db, firmaId, g);
+	const a = analysiereVollImport(db, firmaId, g, typeof quelle === 'string');
 	if (a.fehler.length) throw new Error(a.fehler.join(' '));
 	const soll = erwartet ?? g.manifest.kennzahlen;
 	const ergebnis: Record<string, number> = {};

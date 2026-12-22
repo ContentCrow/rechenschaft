@@ -2,7 +2,17 @@ import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { eq, inArray, or } from 'drizzle-orm';
 import type { DB } from './db/oeffnen';
-import { anmeldungen, dateien, ereignisse, fehlerprotokoll, firmen, nutzer } from './db/schema';
+import {
+	anmeldungen,
+	dateien,
+	ereignisse,
+	fehlerprotokoll,
+	firmen,
+	nutzer,
+	sicherungEinstellungen,
+	sicherungsLaeufe,
+	sicherungsZiele
+} from './db/schema';
 import { TABELLEN } from './vollexport';
 import { entferneAusAblage } from './dateien';
 import { STANDARD_AUS } from '#lib/domain/module.js';
@@ -49,15 +59,30 @@ function loescheFirmenZeilen(db: DB, firmaId: number, mitFirma: boolean) {
 
 /**
  * Kopien, die Daten aller Firmen enthalten können: Papierkorb, Import-Zwischenordner,
- * Datenbank-Sicherungen vor Updates/Migrationen. Die Versionsdatei des Update-Skripts bleibt.
+ * Datenbank-Sicherungen vor Updates/Migrationen, der Bestand vor einer Wiederherstellung und
+ * Arbeitsordner der Datensicherung. Die Versionsdatei des Update-Skripts bleibt.
  */
 function entferneArchive(basis: string) {
 	for (const ordner of ['papierkorb', 'import-tmp'])
 		rmSync(join(basis, ordner), { recursive: true, force: true });
+	for (const d of existsSync(basis) ? readdirSync(basis) : [])
+		if (d.startsWith('vor-wiederherstellung-'))
+			rmSync(join(basis, d), { recursive: true, force: true });
+		else if (d.startsWith('export-stand-') || ['sicherung-stand', 'sicherung-probe'].includes(d))
+			entferneWennFrei(join(basis, d));
 	const upd = join(basis, 'update');
 	if (existsSync(upd))
 		for (const d of readdirSync(upd))
 			if (/\.db(-wal|-shm)?$/.test(d)) rmSync(join(upd, d), { force: true });
+}
+
+/** Arbeitsordner, die ein laufender Vorgang noch benutzen kann – sonst entfernt sie der nächste Start */
+function entferneWennFrei(ordner: string) {
+	try {
+		rmSync(ordner, { recursive: true, force: true });
+	} catch {
+		// unter Windows gesperrt, solange restic darin arbeitet
+	}
 }
 
 /** Datenbankdatei neu schreiben: gelöschte Inhalte verschwinden auch physisch. */
@@ -169,9 +194,15 @@ export function loescheKonto(db: DB, basis: string, firmaId: number) {
 		db.delete(anmeldungen).run();
 		db.delete(fehlerprotokoll).run();
 		db.delete(ereignisse).run();
+		// Zugangsdaten und Passwort der Datensicherung; die Archive an den Zielen bleiben
+		db.delete(sicherungsLaeufe).run();
+		db.delete(sicherungsZiele).run();
+		db.delete(sicherungEinstellungen).run();
+		for (const o of ['sicherung-cache', 'sicherung-ssh']) entferneWennFrei(join(basis, o));
 		rmSync(join(basis, 'dateien'), { recursive: true, force: true });
 		for (const p of [
 			'vapid.json',
+			'wiederhergestellt.json',
 			join('backup', 'protokoll.log'),
 			join('backup', 'status.json'),
 			join('backup', 'lebenszeichen'),

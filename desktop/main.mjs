@@ -16,6 +16,7 @@ import {
 	powerMonitor,
 	protocol,
 	safeStorage,
+	session,
 	shell
 } from 'electron';
 import {
@@ -663,6 +664,16 @@ async function starteServer() {
 let hauptfenster = null;
 
 /**
+ * Die App braucht keine Web-Berechtigungen (Kamera, Mikrofon, Standort, Zwischenablage lesen …);
+ * Systemmeldungen zeigt der Hauptprozess. Electron erlaubt ohne diese Handler fast alles.
+ */
+function sperreBerechtigungen(sitzung) {
+	sitzung.setPermissionRequestHandler((_inhalt, _recht, antworte) => antworte(false));
+	sitzung.setPermissionCheckHandler(() => false);
+	sitzung.setDevicePermissionHandler(() => false);
+}
+
+/**
  * Nur eigene Seiten im Fenster, alles andere (http/https/mailto) im Standardbrowser. Gilt auch für
  * Fenster, die eine Seite öffnet (Belege, PDFs mit target="_blank") – und deren Kindfenster.
  */
@@ -756,6 +767,7 @@ if (process.platform === 'win32')
 	);
 
 app.whenReady().then(async () => {
+	sperreBerechtigungen(session.defaultSession);
 	let wiederhergestellt = false;
 	try {
 		// Schlüssel vor dem Server: src/lib/server/db/index.ts öffnet die Datenbank beim Laden

@@ -338,10 +338,11 @@ export function istERechnungXml(inhalt: Buffer): boolean {
 	// XML-Deklaration, Kommentare (z. B. lange Lizenztexte) und Leerraum überspringen
 	for (;;) {
 		while (i < s.length && /\s/.test(s[i])) i++;
-		if (s.startsWith('<?', i)) i = s.indexOf('?>', i) + 2;
-		else if (s.startsWith('<!--', i)) i = s.indexOf('-->', i) + 3;
-		else break;
-		if (i < 2) return false; // nicht geschlossen
+		const ende = s.startsWith('<?', i) ? '?>' : s.startsWith('<!--', i) ? '-->' : null;
+		if (!ende) break;
+		const j = s.indexOf(ende, i);
+		if (j < 0) return false; // nicht geschlossen
+		i = j + ende.length;
 	}
 	return /^<(?:[\w.-]+:)?(Invoice|CreditNote|CrossIndustryInvoice|CrossIndustryDocument)[\s>/]/.test(
 		s.slice(i, i + 200)

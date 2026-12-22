@@ -106,6 +106,9 @@ export default defineConfig(({ mode }) => {
 					test: {
 						name: 'server',
 						environment: 'node',
+						// Demo-Daten mit PDFs und restic brauchen unter Last länger als die üblichen 5 s
+						testTimeout: 30_000,
+						hookTimeout: 60_000,
 						include: ['src/**/*.{test,spec}.{js,ts}'],
 						exclude: ['src/**/*.svelte.{test,spec}.{js,ts}']
 					}

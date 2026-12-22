@@ -169,6 +169,13 @@
       "when": 1797728843149,
       "tag": "0023_zahlung_vorgang_und_probe",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1797896982411,
+      "tag": "0024_pfade_und_nullrechnungen",
+      "breakpoints": true
     }
   ]
 }

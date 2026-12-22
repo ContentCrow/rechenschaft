@@ -25,7 +25,9 @@ afterEach(() => {
 	else process.env.RECHENSCHAFT_RESTIC = resticVorher;
 });
 
-const sperren = (ziel: string) => readdirSync(join(ziel, 'locks'));
+/** Fertige Sperren; restic schreibt sie erst als „<Kennung>-tmp-<Zahl>“ und benennt dann um */
+const sperren = (ziel: string) =>
+	readdirSync(join(ziel, 'locks')).filter((name) => !name.includes('-tmp-'));
 
 describe.skipIf(!mitRestic)('Fehlerfälle mit restic', { timeout: 300_000 }, () => {
 	beforeEach(() => {

@@ -36,6 +36,13 @@ export const actions = {
 			return fail(400, { typ, fehler: 'Stellen zwischen 1 und 10.' });
 		if (!FORMATE.includes(datumsformat))
 			return fail(400, { typ, fehler: 'Ungültiges Datumsformat.' });
+		const jaehrlichZuruecksetzen = f.get('jaehrlichZuruecksetzen') === 'on';
+		if (jaehrlichZuruecksetzen && datumsformat === 'keins')
+			return fail(400, {
+				typ,
+				fehler:
+					'Jährlich neu zählen geht nur mit dem Jahr in der Nummer – sonst wiederholen sich die Nummern im nächsten Jahr. Bitte ein Datumsformat wählen.'
+			});
 		if (
 			typ === 'rechnung' &&
 			naechsteNr < k.naechsteNr &&
@@ -54,7 +61,7 @@ export const actions = {
 				datumsformat,
 				stellen,
 				naechsteNr,
-				jaehrlichZuruecksetzen: f.get('jaehrlichZuruecksetzen') === 'on'
+				jaehrlichZuruecksetzen
 			})
 			.where(eq(nummernkreise.id, k.id))
 			.run();

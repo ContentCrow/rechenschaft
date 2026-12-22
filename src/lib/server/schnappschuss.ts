@@ -16,7 +16,7 @@ import type { DB } from './db/oeffnen';
 import { istKlartext } from './db/oeffnen';
 import * as schema from './db/schema';
 import { ausAblage, dateiSchluesselAus, zurAblage } from './dateiKrypto';
-import { pfadInAblage } from './dateien';
+import { ablagePfad, pfadInAblage } from './dateien';
 import { kennzahlen, type Kennzahlen } from './kennzahlen';
 import { APP_VERSION } from './version';
 
@@ -96,9 +96,10 @@ export function erstelleSchnappschuss(
 	db: DB,
 	basis: string,
 	firmaId: number,
-	schluessel = (globalThis as { __rechenschaftDbSchluessel?: string }).__rechenschaftDbSchluessel
+	schluessel = (globalThis as { __rechenschaftDbSchluessel?: string }).__rechenschaftDbSchluessel,
+	/** Eigener Ordner im Datenverzeichnis, z. B. für den Export zum Herunterladen */
+	ordner = join(basis, STAND_ORDNER)
 ): { ordner: string; manifest: SchnappschussManifest; kennzahlen: Kennzahlen } {
-	const ordner = join(basis, STAND_ORDNER);
 	rmSync(ordner, { recursive: true, force: true });
 	mkdirSync(ordner, { recursive: true });
 	const warnungen: string[] = [];
@@ -147,7 +148,7 @@ export function erstelleSchnappschuss(
 			fehlend.push(d.pfad);
 			continue;
 		}
-		const ziel = join(ordner, d.pfad);
+		const ziel = join(ordner, ablagePfad(d.pfad));
 		mkdirSync(dirname(ziel), { recursive: true });
 		try {
 			linkSync(quelle, ziel);
@@ -155,7 +156,7 @@ export function erstelleSchnappschuss(
 			copyFileSync(quelle, ziel); // anderes Dateisystem o. Ä.
 		}
 		liste.push({
-			pfad: d.pfad.split('\\').join('/'),
+			pfad: ablagePfad(d.pfad),
 			groesse: statSync(ziel).size,
 			sha256: d.sha256
 		});

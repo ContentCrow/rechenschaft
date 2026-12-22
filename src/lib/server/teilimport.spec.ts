@@ -260,4 +260,52 @@ describe('Teilimport', () => {
 		expect(() => importiereTeil(db, 1, basis, pfad, nutzerId)).toThrow(/Fehler/);
 		expect(db.select().from(rechnungen).all()).toHaveLength(0);
 	});
+
+	it('doppelte Artikelnummern sind ein Fehler; 0-€-Rechnungen gelten ohne Zahlung als bezahlt', async () => {
+		const { db, basis, nutzerId } = await instanz();
+		const packe = (name: string, artikelNummern: string[]) => {
+			const pfad = join(basis, name);
+			writeFileSync(
+				pfad,
+				erzeugeZip([
+					{
+						name: 'artikel.csv',
+						inhalt: csv(
+							'artikel',
+							artikelNummern.map((nummer) => ({
+								nummer,
+								bezeichnung: 'Beratung',
+								preis_netto: '80'
+							}))
+						)
+					},
+					{
+						name: 'kunden.csv',
+						inhalt: csv('kunden', [{ nummer: '20001', typ: 'firma', firmenname: 'Muster GmbH' }])
+					},
+					{
+						name: 'rechnungen.csv',
+						inhalt: csv('rechnungen', [
+							{
+								nummer: 'N-1',
+								kundennummer: '20001',
+								rechnungsdatum: '15.01.2024',
+								betrag_brutto: '0'
+							}
+						])
+					}
+				])
+			);
+			return pfad;
+		};
+		const doppelt = analysiereTeilImport(db, 1, packe('doppelt.zip', ['A1', 'A1']));
+		expect(doppelt.ok).toBe(false);
+		expect(doppelt.tabellen.flatMap((t) => t.eintraege.flatMap((e) => e.fehler)).join(' ')).toMatch(
+			/Artikelnummer doppelt/
+		);
+
+		importiereTeil(db, 1, basis, packe('gut.zip', ['A1', 'A2']), nutzerId);
+		expect(db.select().from(rechnungen).get()!.status).toBe('bezahlt');
+		expect(db.select().from(zahlungen).all()).toEqual([]);
+	});
 });

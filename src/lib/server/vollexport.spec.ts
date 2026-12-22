@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { oeffneDatenbank, type DB } from './db/oeffnen';
 import { richteEin } from './einrichtung';
-import { firmen, kunden, nutzer } from './db/schema';
+import { firmen, kunden, nutzer, todos } from './db/schema';
 import {
 	erfasseZahlung,
 	erstelleEntwurf,
@@ -284,6 +284,20 @@ describe('Vollexport/-import', () => {
 		expect(analysiereVollImport(b.db, 1, ohneKennzahlen).fehler.join(' ')).toMatch(
 			/Kennzahlen fehlen/
 		);
+		// Der Import selbst prüft dasselbe, auch ohne vorherige Analyse
+		for (const kaputt of [ohneTabelle, gekuerzt, ohneKennzahlen])
+			expect(() => importiereVoll(b.db, 1, b.basis, kaputt, b.nutzerId)).toThrow();
+		expect(b.db.select().from(kunden).all()).toEqual([]);
+	});
+
+	it('importiert nicht in eine Instanz mit Notizen, Aufgaben oder Zeiten', async () => {
+		const a = await instanz('a');
+		const b = await instanz('b');
+		const pfad = join(b.basis, 'leer.zip');
+		writeFileSync(pfad, vollExport(a.db, a.basis, 1).zip);
+		expect(analysiereVollImport(b.db, 1, pfad).fehler).toEqual([]);
+		b.db.insert(todos).values({ firmaId: 1, titel: 'Offen' }).run();
+		expect(analysiereVollImport(b.db, 1, pfad).fehler.join(' ')).toMatch(/bereits Daten/);
 	});
 
 	it('lehnt fremde Dateien ab', async () => {

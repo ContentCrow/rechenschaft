@@ -24,6 +24,7 @@
 	let abschlussDialog: HTMLDialogElement | undefined = $state();
 	let zahlungDialog: HTMLDialogElement | undefined = $state();
 	let stornoDialog: HTMLDialogElement | undefined = $state();
+	let erstattungDialog: HTMLDialogElement | undefined = $state();
 	let bestaetigt = $state(false);
 
 	const tageBisFaellig = $derived.by(() => {
@@ -128,6 +129,13 @@
 					type="button"
 					class="{knopf} bg-teal-700 text-white hover:bg-teal-800"
 					onclick={() => zahlungDialog?.showModal()}>Zahlung erfassen</button
+				>
+			{/if}
+			{#if r.typ === 'rechnung' && data.erstattungOffenCent}
+				<button
+					type="button"
+					class="{knopf} bg-teal-700 text-white hover:bg-teal-800"
+					onclick={() => erstattungDialog?.showModal()}>Erstattung erfassen</button
 				>
 			{/if}
 			<Menue beschriftung="Weitere Aktionen">
@@ -263,6 +271,13 @@
 						class="underline">{an.nummer ?? 'Entwurf'}</a
 					>{/each}
 			</p>{/if}
+		{#if data.erstattungOffenCent}<p class="rounded bg-amber-50 p-3 text-sm text-amber-900">
+				Zu dieser stornierten Rechnung sind {formatEuro(data.erstattungOffenCent)} eingegangen und noch
+				nicht als erstattet erfasst. Bis dahin zählen sie als Einnahme.
+				{#if data.stornoZu}<a href={resolve(`rechnungen/${data.stornoZu.id}`)} class="underline"
+						>Zur Rechnung {data.stornoZu.nummer}</a
+					>{/if}
+			</p>{/if}
 		{#if r.stornogrund}<p class="rounded bg-stone-50 p-3 text-sm text-stone-700">
 				<span class="font-medium">Stornogrund (intern):</span>
 				{r.stornogrund}
@@ -308,14 +323,17 @@
 								<p class="tabular-nums">
 									{formatDatum(z.datum)} ·
 									<span class="font-medium">{formatEuro(z.betragCent)}</span>
+									{#if r.status === 'storniert' && z.betragCent < 0}(Erstattung){/if}
 								</p>
 								{#if z.notiz}<p class="text-xs text-stone-500">{z.notiz}</p>{/if}
 							</div>
-							{#if r.status !== 'storniert'}
+							{#if r.status !== 'storniert' || z.betragCent < 0}
 								<form
 									method="POST"
 									action={aktion('zahlungLoeschen')}
-									use:enhance={mitBestaetigung('Zahlung löschen?')}
+									use:enhance={mitBestaetigung(
+										r.status === 'storniert' ? 'Erstattung löschen?' : 'Zahlung löschen?'
+									)}
 								>
 									<input type="hidden" name="zahlungId" value={z.id} /><button
 										class="text-xs text-red-700 hover:underline">löschen</button
@@ -464,6 +482,66 @@
 					disabled={sendet}
 					class="{knopf} bg-teal-700 text-white hover:bg-teal-800 disabled:opacity-40"
 					>{sendet ? 'Wird gespeichert …' : 'Zahlung speichern'}</button
+				>
+			</div>
+		</form>
+	{/key}
+</dialog>
+
+<!-- Erstattung nach Storno -->
+<dialog
+	bind:this={erstattungDialog}
+	class="m-auto w-full max-w-md rounded-xl p-0 shadow-xl backdrop:bg-black/40"
+>
+	{#key data.zahlungen.length}
+		<form
+			method="POST"
+			action={aktion('erstattung')}
+			use:enhance={schliessenBeiErfolg(() => erstattungDialog)}
+			class="space-y-4 p-6"
+		>
+			<input type="hidden" name="vorgang" value={data.zahlungVorgang} />
+			<h2 class="ueberschrift-abschnitt">Erstattung erfassen</h2>
+			<div class="grid grid-cols-2 gap-3">
+				<label class="block text-sm text-stone-700"
+					>Datum der Erstattung<input
+						type="date"
+						name="datum"
+						value={data.heute}
+						required
+						class="mt-1 w-full rounded-md border-stone-300"
+					/></label
+				>
+				<label class="block text-sm text-stone-700"
+					>Betrag (€)<input
+						name="betrag"
+						value={formatBetrag(data.erstattungOffenCent)}
+						inputmode="decimal"
+						required
+						class="mt-1 w-full rounded-md border-stone-300 text-right"
+					/></label
+				>
+			</div>
+			<label class="block text-sm text-stone-700"
+				>Notiz (optional)<input
+					name="notiz"
+					class="mt-1 w-full rounded-md border-stone-300"
+				/></label
+			>
+			<p class="text-xs text-stone-500">
+				Die Erstattung mindert die Einnahmen in dem Jahr, in dem du das Geld zurückgezahlt hast.
+			</p>
+			{#if fehlerVon('erstattung')}<Hinweis art="fehler" text={fehlerVon('erstattung')!} />{/if}
+			<div class="flex justify-end gap-2">
+				<button
+					type="button"
+					class="{knopf} border border-stone-300"
+					onclick={() => erstattungDialog?.close()}>Abbrechen</button
+				>
+				<button
+					disabled={sendet}
+					class="{knopf} bg-teal-700 text-white hover:bg-teal-800 disabled:opacity-40"
+					>{sendet ? 'Wird gespeichert …' : 'Erstattung speichern'}</button
 				>
 			</div>
 		</form>

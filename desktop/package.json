@@ -1,7 +1,7 @@
 {
 	"name": "rechenschaft-desktop",
 	"productName": "Rechenschaft",
-	"version": "0.1.0-alpha.3",
+	"version": "0.1.0-alpha.4",
 	"description": "Rechenschaft – Rechnungen, E-Rechnung und EÜR, lokal auf deinem Rechner",
 	"author": "Rechenschaft",
 	"homepage": "https://rechenschaft.org",
@@ -85,6 +85,12 @@
 		"asarUnpack": [
 			"**/*.node"
 		],
+		"electronFuses": {
+			"runAsNode": false,
+			"enableNodeOptionsEnvironmentVariable": false,
+			"enableEmbeddedAsarIntegrityValidation": true,
+			"onlyLoadAppFromAsar": true
+		},
 		"win": {
 			"target": "nsis"
 		},
@@ -134,6 +140,9 @@
 		"generateUpdatesFilesForAllChannels": true
 	},
 	"overrides": {
+		"minimatch@^9.0.0": "^11.0.8",
+		"minimatch@^10.0.0": "^11.0.8",
+		"plist": "^5.0.1",
 		"electron-updater": {
 			"semver": "^7.8.6"
 		},

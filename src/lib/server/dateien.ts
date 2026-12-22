@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, extname, isAbsolute, posix, relative, resolve, sep } from 'node:path';
 import { eq } from 'drizzle-orm';
 import type { DB } from './db/oeffnen';
 import { dateien } from './db/schema';
@@ -16,13 +16,19 @@ export const sha256 = (b: Buffer) => createHash('sha256').update(b).digest('hex'
 export const DATEI_ARTEN = dateien.art.enumValues;
 
 /**
+ * Pfade der Ablage stehen in der Datenbank immer mit „/“, damit ein Bestand auf jedem Betriebssystem
+ * lesbar ist. Bis 0.1.0-alpha.3 schrieb Windows „\\“ (Migration 0024 stellt um); beim Lesen gilt beides.
+ */
+export const ablagePfad = (rel: string) => rel.replace(/\\/g, '/');
+
+/**
  * Pfad einer abgelegten Datei: nur innerhalb von <basis>/dateien/, geprüft über normalisierte
  * Pfadteile (kein Präfixvergleich, „dateien2“ zählt nicht) und – wenn vorhanden – auch nach dem
  * Auflösen von Symlinks und Junctions. Wirft bei allem anderen.
  */
 export function pfadInAblage(basis: string, rel: string) {
 	const wurzel = resolve(basis, 'dateien');
-	const voll = resolve(basis, rel);
+	const voll = resolve(basis, ablagePfad(rel));
 	const drin = (w: string, v: string) => {
 		const r = relative(w, v);
 		return r !== '' && !r.startsWith('..') && !isAbsolute(r) && !r.split(sep).includes('..');
@@ -49,7 +55,7 @@ export function schreibeAufPlatte(
 		throw new Error(`Unbekannte Dateiart „${art}“`);
 	if (!Number.isInteger(jahr) || jahr < 1900 || jahr > 2999) jahr = new Date().getFullYear();
 	const endung = extname(name).toLowerCase();
-	const rel = join(
+	const rel = posix.join(
 		'dateien',
 		art,
 		String(jahr),

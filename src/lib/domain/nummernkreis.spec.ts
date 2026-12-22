@@ -56,4 +56,13 @@ describe('vergebeNummer', () => {
 			)
 		).toThrow();
 	});
+	it('zählt ohne Jahr in der Nummer weiter, auch wenn jährlich zurückgesetzt werden soll', () => {
+		const z = { naechsteNr: 89, zaehlerJahr: 2026, jaehrlichZuruecksetzen: true };
+		const r = vergebeNummer({ ...z, datumsformat: 'keins' }, '2027-01-02');
+		expect(r.laufendeNr).toBe(89);
+		expect(r.neuerStand.naechsteNr).toBe(90);
+		// Rückdatieren ist dann unkritisch
+		expect(vergebeNummer({ ...z, datumsformat: 'keins' }, '2025-12-31').laufendeNr).toBe(89);
+		expect(vergebeNummer({ ...z, datumsformat: 'JJJJ' }, '2027-01-02').laufendeNr).toBe(1);
+	});
 });

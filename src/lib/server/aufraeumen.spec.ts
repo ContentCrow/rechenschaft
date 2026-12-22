@@ -1,12 +1,15 @@
-import { existsSync, mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, renameSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { eq } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 import { oeffneDatenbank } from './db/oeffnen';
 import { richteEin } from './einrichtung';
 import { raeumeAuf } from './aufraeumen';
 import { speichereBelege, belegeZu } from './belege';
 import { dateien } from './db/schema';
+import { leseDatei } from './dateien';
+import { aufbau, beleg } from './sicherung.testhilfe';
 
 const TAG = 86_400_000;
 const PDF = (t: string) => Buffer.from(`%PDF-1.4\n${t}\n%%EOF`);
@@ -41,7 +44,7 @@ it('verschiebt nur alte verwaiste Dateien in den Papierkorb und leert ihn nach 3
 	utimesSync(korbAlt, vor40, vor40);
 
 	const r = raeumeAuf(db, basis);
-	expect(r).toEqual({ verschoben: 1, geloescht: 1 });
+	expect(r).toEqual({ verschoben: 1, geloescht: 1, zurueck: 0 });
 	expect(existsSync(alt)).toBe(false);
 	expect(existsSync(frisch)).toBe(true);
 	expect(existsSync(korbAlt)).toBe(false);
@@ -73,4 +76,26 @@ it('speichert inhaltsgleiche Belege nur einmal, gleiche Namen mit anderem Inhalt
 	]);
 	expect(r2).toEqual({ gespeichert: ['Rechnung.pdf'], doppelt: ['Rechnung.pdf'] });
 	expect(belegeZu(db, 1, 'ausgabe', 7)).toHaveLength(2);
+});
+
+it('holt benötigte Dateien aus dem Papierkorb zurück und lässt Bestände mit „\\“ in Ruhe', async () => {
+	const { db, basis, firmaId } = await aufbau();
+	const id = beleg(db, basis, firmaId, 'zurueck').id;
+	const zeile = db.select().from(dateien).where(eq(dateien.id, id)).get()!;
+	const alt = zeile.pfad.replaceAll('/', '\\');
+	db.update(dateien).set({ pfad: alt }).where(eq(dateien.id, id)).run();
+	const ort = join(basis, zeile.pfad);
+	const vorZweiTagen = new Date(Date.now() - 2 * TAG);
+	utimesSync(ort, vorZweiTagen, vorZweiTagen);
+	// Bekannt, wenn auch mit „\“ gespeichert: bleibt liegen
+	expect(raeumeAuf(db, basis).verschoben).toBe(0);
+	expect(existsSync(ort)).toBe(true);
+
+	// Von einer älteren Version fälschlich weggeräumt: kommt zurück
+	const korb = join(basis, 'papierkorb', '2026-12-01', zeile.pfad);
+	mkdirSync(dirname(korb), { recursive: true });
+	renameSync(ort, korb);
+	expect(raeumeAuf(db, basis).zurueck).toBe(1);
+	expect(leseDatei(db, basis, id).unveraendert).toBe(true);
+	expect(raeumeAuf(db, basis).zurueck).toBe(0);
 });

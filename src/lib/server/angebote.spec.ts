@@ -2,7 +2,8 @@ import { beforeEach, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { oeffneDatenbank, type DB } from './db/oeffnen';
 import { richteEin } from './einrichtung';
-import { firmen, kunden, nutzer, positionen } from './db/schema';
+import { firmen, kunden, nutzer, positionen, rechnungen } from './db/schema';
+import { loescheKunde } from './kunden';
 import {
 	anredeVorschlag,
 	anzeigeStatus,
@@ -19,7 +20,7 @@ import {
 	angebotDokumentEingabe,
 	positionenZuAngebot
 } from './angebote';
-import { holeRechnung } from './rechnungen';
+import { erstelleEntwurf, holeRechnung } from './rechnungen';
 import { baueDokument, parsePositionen } from '#lib/domain/rechnung.js';
 
 let db: DB;
@@ -170,4 +171,43 @@ it('Annahme mit vorhandener Rechnung verknüpfen', () => {
 	const rid = nimmAngebotAn(db, 1, nutzerId, andere.id, { datum: '2026-11-03', rechnung: 'neu' });
 	nimmAngebotAn(db, 1, nutzerId, a.id, { datum: '2026-11-03', rechnung: rid });
 	expect(holeAngebot(db, 1, a.id)!.rechnungId).toBe(rid);
+});
+
+it('Annahme scheitert ganz oder gar nicht; Rechnungen anderer Kunden werden abgelehnt', () => {
+	const a = erstelleAngebot(db, 1, kundeId);
+	befuellen(a.id);
+	schliesseAngebotAb(db, 1, a.id);
+	const fremd = db
+		.insert(kunden)
+		.values({ firmaId: 1, nummer: '10013', typ: 'firma', firmenname: 'Beispiel GmbH' })
+		.returning()
+		.get().id;
+	const r = erstelleEntwurf(db, 1, nutzerId, fremd);
+	const annehmen = (rechnung: 'neu' | number) =>
+		nimmAngebotAn(db, 1, nutzerId, a.id, { datum: '2026-11-03', rechnung });
+	const offen = () => {
+		const x = holeAngebot(db, 1, a.id)!;
+		return [x.status, x.angenommenAm, x.rechnungId];
+	};
+	const vorher = offen();
+	expect(() => annehmen(r.id)).toThrow(/anderen Kunden/);
+	expect(offen()).toEqual(vorher);
+	expect(() => annehmen(9999)).toThrow(/nicht gefunden/);
+	expect(offen()).toEqual(vorher);
+
+	// Bricht das Anlegen der Rechnung mittendrin ab, bleibt auch kein leerer Entwurf zurück
+	db.$client.exec(
+		"CREATE TRIGGER stoerung BEFORE INSERT ON positionen BEGIN SELECT RAISE(ABORT, 'Störung'); END"
+	);
+	const anzahl = db.select().from(rechnungen).all().length;
+	expect(() => annehmen('neu')).toThrow();
+	expect(offen()).toEqual(vorher);
+	expect(db.select().from(rechnungen).all()).toHaveLength(anzahl);
+	db.$client.exec('DROP TRIGGER stoerung');
+	expect(holeRechnung(db, 1, annehmen('neu'))!.kundeId).toBe(kundeId);
+});
+
+it('Kunde mit Angebot lässt sich nicht löschen, mit verständlicher Meldung', () => {
+	erstelleAngebot(db, 1, kundeId);
+	expect(() => loescheKunde(db, 1, kundeId)).toThrow(/hat Angebote und kann nur archiviert/);
 });

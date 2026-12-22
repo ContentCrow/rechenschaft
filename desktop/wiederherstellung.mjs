@@ -14,7 +14,8 @@
  *   zurueck    neuer Stand ließ sich nicht öffnen: beim nächsten Start zurückrollen
  *
  * `bestaetige` nach dem ersten erfolgreichen Start schließt den Vorgang ab. Der bisherige Bestand bleibt
- * samt Schlüssel in vor-wiederherstellung-<zeit>/ liegen, gelöscht wird er nie.
+ * samt Schlüssel in vor-wiederherstellung-<zeit>/ liegen; gelöscht wird er nur mit „Daten zurücksetzen“
+ * oder „Alles löschen“.
  *
  * Ohne Electron: Verschlüsseln und Entschlüsseln (safeStorage) kommen von außen, damit sich jeder
  * Abbruchpunkt testen lässt (src/lib/server/standUebernahme.spec.ts).

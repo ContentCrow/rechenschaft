@@ -35,17 +35,20 @@ export interface Zaehlerstand {
 	naechsteNr: number;
 	zaehlerJahr: number | null;
 	jaehrlichZuruecksetzen: boolean;
+	datumsformat?: NummernkreisFormat['datumsformat'];
 }
 
 /**
  * Ermittelt die zu vergebende laufende Nummer und den neuen Zählerstand.
- * Bei jährlichem Zurücksetzen beginnt ein neues Jahr wieder bei 1.
+ * Bei jährlichem Zurücksetzen beginnt ein neues Jahr wieder bei 1 – außer das Jahr steht nicht in der
+ * Nummer (ältere Einstellungen): Dann wird weitergezählt, sonst gäbe es Nummern doppelt.
  */
 export function vergebeNummer(z: Zaehlerstand, datumIso: string) {
 	const jahr = Number(datumIso.slice(0, 4));
+	const jaehrlich = z.jaehrlichZuruecksetzen && z.datumsformat !== 'keins';
 	let nr = z.naechsteNr;
-	if (z.jaehrlichZuruecksetzen && z.zaehlerJahr !== null && jahr > z.zaehlerJahr) nr = 1;
-	if (z.jaehrlichZuruecksetzen && z.zaehlerJahr !== null && jahr < z.zaehlerJahr) {
+	if (jaehrlich && z.zaehlerJahr !== null && jahr > z.zaehlerJahr) nr = 1;
+	if (jaehrlich && z.zaehlerJahr !== null && jahr < z.zaehlerJahr) {
 		throw new Error(
 			`Rechnungsdatum ${datumIso} liegt vor dem aktuellen Zählerjahr ${z.zaehlerJahr} – Nummer wäre nicht eindeutig.`
 		);

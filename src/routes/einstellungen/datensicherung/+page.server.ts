@@ -17,7 +17,8 @@ import {
 	zielAmpel,
 	zieleListe
 } from '#lib/server/sicherung.js';
-import { erzeugeSshSchluessel, leseZielEingabe } from '#lib/server/sicherungsZiele.js';
+import { leseZielEingabe } from '#lib/server/sicherungsZiele.js';
+import { erzeugeSshSchluessel } from '#lib/server/sshSchluessel.js';
 import { resticProgramm } from '#lib/server/resticAufruf.js';
 import {
 	laufendeProben,

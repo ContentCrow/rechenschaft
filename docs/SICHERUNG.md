@@ -54,7 +54,8 @@ Auf dem neuen Rechner Rechenschaft installieren und beim ersten Start
 3. Stand wählen (Standard: der neueste). Die App packt ihn aus und prüft ihn: Schlüssel,
    Datenbank, jede Datei und die Kennzahlen.
 4. Rechenschaft startet neu und übernimmt den Stand. Der vorherige (leere) Bestand bleibt unter
-   `vor-wiederherstellung-<zeit>/` im Datenordner liegen. Startet die App mit dem neuen Stand nicht
+   `vor-wiederherstellung-<zeit>/` im Datenordner liegen, bis du unter **Einstellungen → Konto & Daten**
+   die Daten zurücksetzt oder alles löschst. Startet die App mit dem neuen Stand nicht
    oder fällt währenddessen der Strom aus, kehrt sie beim nächsten Start zum vorherigen Bestand
    zurück und nennt den Grund.
 
@@ -106,6 +107,14 @@ nicht, fragt sie: erneut versuchen, zurück zur App oder ohne Sicherung beenden.
 Ein Archiv entsteht nur beim Einrichten des Ziels. Ist es später nicht mehr da (Laufwerk nicht
 angeschlossen, Ordner verschoben), meldet die App einen Fehler und legt kein neues, leeres an. Wer an
 derselben Stelle neu beginnen will, entfernt das Ziel und richtet es wieder ein.
+
+## SFTP
+
+Die App erzeugt einen eigenen SSH-Schlüssel; den öffentlichen Teil hinterlegst du beim Anbieter. Der
+private Teil steht in der verschlüsselten Datenbank. Während eines Laufs liegt er zusätzlich als Datei
+in `sicherung-ssh/` im Datenordner, nur für dein Benutzerkonto lesbar, und wird danach gelöscht. Beim
+ersten Kontakt übernimmt die App den Schlüssel des Servers und lehnt später einen anderen ab.
+Verwendet wird das `ssh` des Betriebssystems.
 
 ## Monatliche Probe
 

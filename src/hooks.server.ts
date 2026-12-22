@@ -8,6 +8,7 @@ import { starteBenachrichtigungen } from '#lib/server/benachrichtigungen.js';
 import { setzeAbschluesseFort } from '#lib/server/abschluss.js';
 import { desktopNutzer } from '#lib/server/betrieb.js';
 import { verschluesseleBestand } from '#lib/server/dateiKrypto.js';
+import { raeumeExportResteAuf } from '#lib/server/exportStand.js';
 import { raeumeUebernahmeReste } from '#lib/server/uebernahme.js';
 import { raeumeImportOrdnerAuf } from '#lib/server/importRechnungen.js';
 import {
@@ -27,6 +28,7 @@ import { fehlertext, protokolliere, type Eintrag } from '#lib/server/protokoll.j
 	(e) => protokolliere(db, e);
 
 raeumeUebernahmeReste(DATEN_VERZEICHNIS);
+raeumeExportResteAuf(DATEN_VERZEICHNIS);
 // Hochgeladene Importdateien (Klartext) überleben keinen Neustart
 raeumeImportOrdnerAuf(DATEN_VERZEICHNIS, 0);
 // Arbeitsordner einer abgebrochenen Sicherung, Probe oder Wiederherstellung

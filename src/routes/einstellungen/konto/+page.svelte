@@ -49,10 +49,12 @@
 			Löscht <strong>alle Daten und Dokumente</strong> deiner Firma: Kunden, Artikel, Rechnungen, Angebote,
 			Ausgaben, Anlagen, Finanzierungen, Notizen, To-dos, Zeiten, Belege, Logo und Unterschrift, dazu
 			Firmenangaben, Bankdaten, Nummernkreise, Vorlage, Texte und Einstellungen. Danach ist die Firma
-			wie neu eingerichtet.
+			wie neu eingerichtet. Auch der Papierkorb und ein Bestand, der vor einer Wiederherstellung aufgehoben
+			wurde, werden gelöscht.
 		</p>
 		<p class="mt-2 text-sm text-stone-600">
-			<strong>Bleibt erhalten:</strong> die Einrichtung ({data.email}) und das Anwendungspasswort.
+			<strong>Bleibt erhalten:</strong> die Einrichtung ({data.email}), das Anwendungspasswort und
+			die eingerichtete Datensicherung.
 		</p>
 		<button
 			type="button"
@@ -64,8 +66,10 @@
 	<section class="{karte} border border-red-200">
 		<h2 class="ueberschrift-abschnitt">Alles löschen</h2>
 		<p class="mt-2 text-sm text-stone-600">
-			Löscht alles wie beim Zurücksetzen, dazu die Einrichtung selbst. Rechenschaft startet danach
-			wieder mit der Einrichtung, als wäre es neu installiert.
+			Löscht alles wie beim Zurücksetzen, dazu die Einrichtung selbst sowie Ziele, Zugangsdaten und
+			Passwort der Datensicherung. Die Archive an den Zielen bleiben, öffnen lassen sie sich dann
+			nur noch mit dem Notfallblatt. Rechenschaft startet danach wieder mit der Einrichtung, als
+			wäre es neu installiert.
 		</p>
 		<button type="button" class="mt-4 knopf bg-gefahr" onclick={() => loeschen?.oeffnen()}
 			>Alles löschen …</button

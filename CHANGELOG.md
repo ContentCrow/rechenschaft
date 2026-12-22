@@ -2,6 +2,44 @@
 
 Versionen nach dem Muster `HAUPT.NEBEN.FEHLER`, Vorabversionen mit `-alpha.N` bzw. `-beta.N`.
 
+## 0.1.0-alpha.4 – SFTP, Erstattungen, Sicherheit
+
+**Datensicherung**
+
+- SFTP-Ziele funktionieren: Bisher scheiterte jede Verbindung, unter Windows aus mehreren Gründen. Der
+  SSH-Schlüssel entsteht im Speicher und liegt nur während eines Laufs als geschützte Datei vor
+- Ist ein Speicher nicht erreichbar, sagt die App das, statt „Es gibt noch kein Archiv“ zu melden
+- Belege aus einer Windows-Sicherung sind nach der Wiederherstellung auf macOS oder Linux lesbar.
+  Dateien, die dort schon im Papierkorb gelandet sind, kommen beim nächsten Start zurück
+- Der Export zum Herunterladen zeigt einen festen Stand, auch wenn du währenddessen weiterarbeitest
+
+**Rechnungen und Angebote**
+
+- Erstattungen nach einem Storno lassen sich erfassen und mindern EÜR und DATEV-Export im Jahr der
+  Rückzahlung
+- Rechnungen über 0 € gelten mit dem Abschluss als bezahlt; bei negativem Betrag wird die Auszahlung
+  erfasst
+- Angebot annehmen und Rechnung anlegen passiert ganz oder gar nicht. Eine Rechnung eines anderen Kunden
+  lässt sich nicht mehr verknüpfen
+- Rechnungsnummern mit Zeichen wie „–“ verhindern den Download von PDF und XML nicht mehr
+- Jährlich neu zählen geht nur noch mit dem Jahr in der Nummer, sonst gäbe es Nummern doppelt
+
+**Import**
+
+- Der Import eines Exports prüft Vollständigkeit auch beim Einspielen und verlangt, dass noch keine
+  Angebote, Notizen, Aufgaben oder Zeiten vorhanden sind
+- Beschädigte XML-Dateien lassen die App nicht mehr hängen; beschädigte Word-Dateien und doppelte
+  Artikelnummern ergeben eine klare Meldung
+
+**Sicherheit**
+
+- „Daten zurücksetzen“ und „Alles löschen“ entfernen auch den Bestand vor einer Wiederherstellung;
+  „Alles löschen“ zusätzlich Ziele und Zugangsdaten der Datensicherung
+- Die Übernahme aus einem Datenordner legt keine unverschlüsselte Kopie mehr im Temp-Ordner ab
+- Kamera, Mikrofon, Standort und andere Web-Berechtigungen sind gesperrt; das installierte Programm lässt
+  sich nicht mehr über Umgebungsvariablen als Node.js starten
+- Bekannte Lücken in den Bauwerkzeugen geschlossen; die Prüfung läuft jetzt bei jeder Änderung mit
+
 ## 0.1.0-alpha.3 – Paket für macOS 12
 
 - Eigenes Paket für Intel-Macs, die bei macOS 12 stehen bleiben. Es enthält eine ältere Browser-Basis

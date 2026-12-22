@@ -348,29 +348,31 @@ export function rechnungAusAngebot(db: DB, firmaId: number, nutzerId: number, id
 	if (!a) throw new Error('Angebot nicht gefunden');
 	if (!a.nummer) throw new AngebotNichtBearbeitbar('Bitte das Angebot zuerst abschließen.');
 	if (a.rechnungId && holeRechnung(db, firmaId, a.rechnungId)) return a.rechnungId;
-	const r = erstelleEntwurf(db, firmaId, nutzerId, a.kundeId);
-	speichereEntwurf(db, firmaId, r.id, {
-		kundeId: a.kundeId,
-		rechnungsdatum: r.rechnungsdatum,
-		leistungVon: null,
-		leistungBis: null,
-		zahlungsbedingungId: r.zahlungsbedingungId,
-		titel: r.titel,
-		einleitung:
-			`${r.einleitung}\nGemäß unserem Angebot Nr. ${a.nummer} vom ${formatDatum(a.angebotsdatum)}.`.trim(),
-		schlusstext: r.schlusstext,
-		positionen: positionenZuAngebot(db, a.id)
+	return db.transaction(() => {
+		const r = erstelleEntwurf(db, firmaId, nutzerId, a.kundeId);
+		speichereEntwurf(db, firmaId, r.id, {
+			kundeId: a.kundeId,
+			rechnungsdatum: r.rechnungsdatum,
+			leistungVon: null,
+			leistungBis: null,
+			zahlungsbedingungId: r.zahlungsbedingungId,
+			titel: r.titel,
+			einleitung:
+				`${r.einleitung}\nGemäß unserem Angebot Nr. ${a.nummer} vom ${formatDatum(a.angebotsdatum)}.`.trim(),
+			schlusstext: r.schlusstext,
+			positionen: positionenZuAngebot(db, a.id)
+		});
+		db.update(angebote)
+			.set({
+				rechnungId: r.id,
+				status: 'angenommen',
+				angenommenAm: a.angenommenAm ?? heuteIso(),
+				geaendertAm: new Date()
+			})
+			.where(eq(angebote.id, id))
+			.run();
+		return r.id;
 	});
-	db.update(angebote)
-		.set({
-			rechnungId: r.id,
-			status: 'angenommen',
-			angenommenAm: a.angenommenAm ?? heuteIso(),
-			geaendertAm: new Date()
-		})
-		.where(eq(angebote.id, id))
-		.run();
-	return r.id;
 }
 
 /**
@@ -389,20 +391,25 @@ export function nimmAngebotAn(
 	if (!a.nummer) throw new AngebotNichtBearbeitbar('Bitte das Angebot zuerst abschließen.');
 	if (!istIsoDatum(opts.datum)) throw new Error('Datum der Annahme ist ungültig.');
 	if (opts.datum < a.angebotsdatum) throw new Error('Die Annahme liegt vor dem Angebotsdatum.');
-	db.update(angebote)
-		.set({
-			status: 'angenommen',
-			angenommenAm: opts.datum,
-			abgelehntAm: null,
-			geaendertAm: new Date()
-		})
-		.where(eq(angebote.id, id))
-		.run();
-	if (opts.rechnung === 'neu') return rechnungAusAngebot(db, firmaId, nutzerId, id);
-	const r = holeRechnung(db, firmaId, opts.rechnung);
-	if (!r) throw new Error('Rechnung nicht gefunden');
-	db.update(angebote).set({ rechnungId: r.id }).where(eq(angebote.id, id)).run();
-	return r.id;
+	// Annahme und Rechnung gehören zusammen: Scheitert die Rechnung, bleibt das Angebot offen
+	return db.transaction(() => {
+		db.update(angebote)
+			.set({
+				status: 'angenommen',
+				angenommenAm: opts.datum,
+				abgelehntAm: null,
+				geaendertAm: new Date()
+			})
+			.where(eq(angebote.id, id))
+			.run();
+		if (opts.rechnung === 'neu') return rechnungAusAngebot(db, firmaId, nutzerId, id);
+		const r = holeRechnung(db, firmaId, opts.rechnung);
+		if (!r) throw new Error('Rechnung nicht gefunden');
+		if (r.kundeId !== a.kundeId)
+			throw new Error('Die Rechnung gehört zu einem anderen Kunden als das Angebot.');
+		db.update(angebote).set({ rechnungId: r.id }).where(eq(angebote.id, id)).run();
+		return r.id;
+	});
 }
 
 export function lehneAngebotAb(db: DB, firmaId: number, id: number, datum: string, notiz = '') {

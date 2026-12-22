@@ -41,11 +41,7 @@ export class ResticFehler extends Error {
 
 /** Verständliche Meldung aus Exitcode und Fehlerausgabe (restic ≥ 0.17: 10, 11, 12) */
 export function fehlerArt(code: number | null, stderr: string): FehlerArt {
-	if (
-		code === 10 ||
-		/repository does not exist|unable to open config file|Is there a repository/i.test(stderr)
-	)
-		return 'kein-archiv';
+	if (code === 10 || /repository does not exist/i.test(stderr)) return 'kein-archiv';
 	if (code === 12 || /wrong password|no key found/i.test(stderr)) return 'passwort';
 	if (code === 11 || /unable to create lock|repository is already locked/i.test(stderr))
 		return 'gesperrt';
@@ -56,11 +52,13 @@ export function fehlerArt(code: number | null, stderr: string): FehlerArt {
 	)
 		return 'voll';
 	if (
-		/no such host|connection refused|timeout|i\/o timeout|dial tcp|network is unreachable|permission denied|access denied|ssh/i.test(
+		/no such host|connection refused|timeout|i\/o timeout|dial tcp|network is unreachable|permission denied|access denied|ssh|sftp session/i.test(
 			stderr
 		)
 	)
 		return 'nicht-erreichbar';
+	// Erst nach den Netzwerkfehlern: restic hängt „Is there a repository …?“ an jeden Fehler beim Öffnen
+	if (/unable to open config file|Is there a repository/i.test(stderr)) return 'kein-archiv';
 	return 'sonstig';
 }
 
@@ -89,6 +87,7 @@ function umgebung(ziel: ResticZiel, passwort: string, cacheOrdner?: string) {
 		'USERPROFILE',
 		'LOCALAPPDATA',
 		'APPDATA',
+		'ProgramData', // ohne sie beendet sich ssh unter Windows sofort und ohne Meldung
 		'XDG_CACHE_HOME'
 	])
 		if (process.env[k]) env[k] = process.env[k]!;

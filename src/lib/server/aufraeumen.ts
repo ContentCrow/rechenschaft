@@ -5,6 +5,8 @@
  * - Verwaiste Dateien unter dateien/, zu denen es keinen Datensatz gibt (entstehen z. B., wenn ein
  *   Import mittendrin abbricht und die Datenbank-Transaktion zurückgerollt wird). Sie wandern
  *   erst in den Papierkorb und werden nach 30 Tagen endgültig gelöscht.
+ * - Umgekehrt kommen Dateien aus dem Papierkorb zurück, die die Datenbank kennt und die in der Ablage
+ *   fehlen (bis 0.1.0-alpha.3 nach dem Wechsel von Windows auf macOS oder Linux, siehe ablagePfad).
  */
 import {
 	existsSync,
@@ -18,6 +20,7 @@ import {
 import { dirname, join, relative, sep } from 'node:path';
 import type { DB } from './db/oeffnen';
 import { dateien } from './db/schema';
+import { ablagePfad, pfadInAblage } from './dateien';
 import { raeumeImportOrdnerAuf } from './importRechnungen';
 
 const TAG = 24 * 60 * 60 * 1000;
@@ -39,6 +42,28 @@ function leereOrdnerEntfernen(ordner: string, wurzel: string) {
 
 const posix = (p: string) => p.split(sep).join('/');
 
+/** Von der Datenbank benötigte Dateien aus dem Papierkorb zurücklegen; vorhandene bleiben unberührt */
+function holeAusPapierkorb(basis: string, korb: string, bekannt: Set<string>) {
+	if (!existsSync(korb)) return 0;
+	const tage = readdirSync(korb).sort().reverse(); // neueste zuerst
+	let zurueck = 0;
+	for (const rel of bekannt) {
+		let ziel: string;
+		try {
+			ziel = pfadInAblage(basis, rel);
+		} catch {
+			continue;
+		}
+		if (existsSync(ziel)) continue;
+		const quelle = tage.map((t) => join(korb, t, rel)).find((p) => existsSync(p));
+		if (!quelle) continue;
+		mkdirSync(dirname(ziel), { recursive: true });
+		renameSync(quelle, ziel);
+		zurueck++;
+	}
+	return zurueck;
+}
+
 export function raeumeAuf(db: DB, basis: string, jetzt = Date.now()) {
 	raeumeImportOrdnerAuf(basis);
 
@@ -47,10 +72,11 @@ export function raeumeAuf(db: DB, basis: string, jetzt = Date.now()) {
 			.select({ p: dateien.pfad })
 			.from(dateien)
 			.all()
-			.map((r) => posix(r.p))
+			.map((r) => ablagePfad(r.p))
 	);
 	const wurzel = join(basis, 'dateien');
 	const korb = join(basis, 'papierkorb');
+	const zurueck = holeAusPapierkorb(basis, korb, bekannt);
 	let verschoben = 0;
 	for (const voll of alleDateien(wurzel)) {
 		const rel = posix(relative(basis, voll));
@@ -73,7 +99,7 @@ export function raeumeAuf(db: DB, basis: string, jetzt = Date.now()) {
 				geloescht++;
 			}
 		}
-	return { verschoben, geloescht };
+	return { verschoben, geloescht, zurueck };
 }
 
 /** Einmal kurz nach dem Start und dann täglich. Mehrfachstart (Dev-Reload) wird verhindert. */
@@ -84,9 +110,9 @@ export function starteAufraeumen(db: DB, basis: string) {
 	const lauf = () => {
 		try {
 			const r = raeumeAuf(db, basis);
-			if (r.verschoben || r.geloescht)
+			if (r.verschoben || r.geloescht || r.zurueck)
 				console.log(
-					`Aufräumen: ${r.verschoben} verwaiste Dateien in den Papierkorb, ${r.geloescht} alte Papierkorb-Ordner gelöscht`
+					`Aufräumen: ${r.verschoben} verwaiste Dateien in den Papierkorb, ${r.geloescht} alte Papierkorb-Ordner gelöscht, ${r.zurueck} Dateien zurückgeholt`
 				);
 		} catch (e) {
 			console.error('Aufräumen fehlgeschlagen:', e);
