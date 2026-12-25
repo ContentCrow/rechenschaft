@@ -2,7 +2,9 @@
 
 Versionen nach dem Muster `HAUPT.NEBEN.FEHLER`, Vorabversionen mit `-alpha.N` bzw. `-beta.N`.
 
-## Unveröffentlicht
+## 0.1.0-beta.1 – neue Oberfläche
+
+Erste Beta. Wer eine Alpha nutzt, kann sie einfach überinstallieren, die Daten bleiben erhalten.
 
 **Oberfläche**
 
