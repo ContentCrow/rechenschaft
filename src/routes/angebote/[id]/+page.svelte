@@ -18,7 +18,6 @@
 	let annahmeDialog: HTMLDialogElement | undefined = $state();
 	let ablehnungDialog: HTMLDialogElement | undefined = $state();
 	let rechnungWahl = $state('neu');
-	const knopf = 'rounded-full px-4 py-2 text-sm font-medium';
 	const schliessenBeiErfolg =
 		(d: () => HTMLDialogElement | undefined) =>
 		() =>
@@ -38,25 +37,22 @@
 				action={aktion('loeschen')}
 				use:enhance={mitBestaetigung('Entwurf endgültig löschen?')}
 			>
-				<button class="{knopf} text-red-700 hover:bg-red-50">Entwurf löschen</button>
+				<button class="knopf-gefahr">Entwurf löschen</button>
 			</form>
 			<a
 				href={resolve(`angebote/${a.id}/pdf?anzeigen=1`)}
 				data-sveltekit-reload
 				target="_blank"
 				rel="noopener"
-				class="{knopf} border border-stone-300 hover:bg-stone-50">Vorschau-PDF</a
+				class="knopf-sekundaer">Vorschau-PDF</a
 			>
-			<a
-				href={resolve(`angebote/${a.id}/bearbeiten`)}
-				class="{knopf} border border-stone-300 hover:bg-stone-50">Bearbeiten</a
-			>
+			<a href={resolve(`angebote/${a.id}/bearbeiten`)} class="knopf-sekundaer">Bearbeiten</a>
 			<form method="POST" action={aktion('abschliessen')} use:enhance>
 				<button
-					class="{knopf} bg-teal-700 text-white hover:bg-teal-800 disabled:opacity-50"
+					class="knopf-primaer"
 					disabled={!data.pruefung?.ok}
 					title={data.pruefung?.ok ? 'Nummer vergeben und einfrieren' : 'Erst die Hinweise beheben'}
-					>Abschließen</button
+					>Angebot abschließen</button
 				>
 			</form>
 		{:else}
@@ -65,105 +61,106 @@
 				data-sveltekit-reload
 				target="_blank"
 				rel="noopener"
-				class="{knopf} border border-stone-300 hover:bg-stone-50">Ansehen</a
+				class="knopf-sekundaer">PDF ansehen</a
 			>
-			<a
-				href={resolve(`angebote/${a.id}/pdf`)}
-				download
-				class="{knopf} border border-stone-300 hover:bg-stone-50">PDF</a
+			<a href={resolve(`angebote/${a.id}/pdf`)} download class="knopf-sekundaer"
+				>PDF herunterladen</a
 			>
 			{#if a.status === 'offen'}
-				<button
-					type="button"
-					class="{knopf} border border-stone-300 hover:bg-stone-50"
-					onclick={() => ablehnungDialog?.showModal()}>Abgelehnt …</button
+				<button type="button" class="knopf-sekundaer" onclick={() => ablehnungDialog?.showModal()}
+					>Ablehnung erfassen</button
 				>
-				<button
-					type="button"
-					class="{knopf} bg-teal-700 text-white hover:bg-teal-800"
-					onclick={() => annahmeDialog?.showModal()}>Angenommen …</button
+				<button type="button" class="knopf-primaer" onclick={() => annahmeDialog?.showModal()}
+					>Annahme erfassen</button
 				>
 			{:else}
 				<form method="POST" action={aktion('wiederOeffnen')} use:enhance>
-					<button class="{knopf} border border-stone-300 hover:bg-stone-50"
-						>Wieder auf „offen“</button
-					>
+					<button class="knopf-sekundaer">Wieder auf „offen“</button>
 				</form>
 			{/if}
 			<form method="POST" action={aktion('kopieren')}>
-				<button class="{knopf} border border-stone-300 hover:bg-stone-50">Kopieren</button>
+				<button class={a.status === 'abgelehnt' ? 'knopf-primaer' : 'knopf-sekundaer'}
+					>Angebot kopieren</button
+				>
 			</form>
 		{/if}
 	{/snippet}
 </Kopfzeile>
 
-<main
-	class="grid grid-cols-[minmax(0,1fr)] gap-4 p-3 md:gap-6 md:p-6 xl:grid-cols-[minmax(0,1fr)_minmax(17.5rem,21.25rem)]"
->
-	<div class="space-y-4">
+<main class="mit-rand">
+	<div class="min-w-0 space-y-4 p-3 md:px-6 md:py-4">
 		{#if form && 'fehler' in form}<Hinweis art="fehler" text={String(form.fehler)} />{/if}
 		{#if form && 'abgeschlossen' in form}<Hinweis
 				text="Abgeschlossen als Angebot {form.abgeschlossen}."
 			/>{/if}
 		<section
-			class="flex flex-wrap items-start gap-x-6 gap-y-3 rounded-lg bg-white p-4 shadow-sm md:gap-x-10 md:p-5"
+			class="flex flex-wrap items-start gap-x-6 gap-y-3 blatt p-4 text-sm wrap-anywhere {entwurf
+				? 'border-dashed'
+				: ''}"
 		>
 			<div>
-				<p class="text-xs text-stone-500 uppercase">Status</p>
+				<p class="mb-1 flex items-center gap-1 text-klein text-leise">
+					{#if !entwurf}<svg
+							class="size-3.5"
+							viewBox="0 0 16 16"
+							stroke="currentColor"
+							fill="none"
+							aria-hidden="true"
+							><rect x="2.5" y="7" width="11" height="8" rx="1.5" /><path
+								d="M5 7V4a3 3 0 0 1 6 0v3"
+							/></svg
+						>{/if}Status
+				</p>
 				<AngebotStatus status={data.status} />
 			</div>
 			<div class="min-w-0">
-				<p class="text-xs text-stone-500 uppercase">Kunde</p>
+				<p class="text-klein text-leise">Kunde</p>
 				{#if data.kunde?.id}<a
 						href={resolve(`kunden/${data.kunde.id}`)}
-						class="text-teal-700 hover:underline">{data.kunde.name}</a
-					>{:else}<span class="text-stone-500">–</span>{/if}
+						class="text-teal-800 hover:underline">{data.kunde.name}</a
+					>{:else}<span class="text-leise">–</span>{/if}
 			</div>
 			<div>
-				<p class="text-xs text-stone-500 uppercase">Angebotsdatum</p>
+				<p class="text-klein text-leise">Angebotsdatum</p>
 				<p class="tabular-nums">{formatDatum(a.angebotsdatum)}</p>
 			</div>
 			<div>
-				<p class="text-xs text-stone-500 uppercase">Gültig bis</p>
-				<p
-					class="tabular-nums {data.status === 'abgelaufen' ? 'font-semibold text-amber-800' : ''}"
-				>
+				<p class="text-klein text-leise">Gültig bis</p>
+				<p class="tabular-nums {data.status === 'abgelaufen' ? 'font-semibold text-klaeren' : ''}">
 					{a.gueltigBis ? formatDatum(a.gueltigBis) : '–'}
 				</p>
 			</div>
 			<div>
-				<p class="text-xs text-stone-500 uppercase">Betrag</p>
+				<p class="text-klein text-leise">Betrag</p>
 				<p class="font-semibold tabular-nums">{formatEuro(a.summeBruttoCent)}</p>
 			</div>
 			{#if a.angenommenAm}<div>
-					<p class="text-xs text-stone-500 uppercase">Angenommen am</p>
+					<p class="text-klein text-leise">Angenommen am</p>
 					<p class="tabular-nums">{formatDatum(a.angenommenAm)}</p>
 				</div>{/if}
 			{#if a.abgelehntAm}<div>
-					<p class="text-xs text-stone-500 uppercase">Abgelehnt am</p>
+					<p class="text-klein text-leise">Abgelehnt am</p>
 					<p class="tabular-nums">{formatDatum(a.abgelehntAm)}</p>
 				</div>{/if}
 			{#if a.status === 'angenommen'}
 				<div>
-					<p class="text-xs text-stone-500 uppercase">Rechnung</p>
+					<p class="text-klein text-leise">Rechnung</p>
 					{#if data.rechnung}
-						<a
-							href={resolve(`rechnungen/${data.rechnung.id}`)}
-							class="text-teal-700 hover:underline"
+						<a href={resolve(`rechnungen/${data.rechnung.id}`)} class="knopf-primaer"
 							>{data.rechnung.nummer ? `Rechnung ${data.rechnung.nummer}` : 'Rechnungsentwurf'}</a
 						>
 					{:else}
 						<form method="POST" action={aktion('rechnungErstellen')}>
-							<button class="text-sm text-teal-700 underline">Rechnung erstellen</button>
+							<button class="knopf-primaer">Rechnung erstellen</button>
 						</form>
 					{/if}
 				</div>
 			{/if}
-			{#if a.notiz}<p class="w-full text-sm text-stone-600">Notiz: {a.notiz}</p>{/if}
+			{#if a.notiz}<p class="w-full text-sm text-leise">Notiz: {a.notiz}</p>{/if}
 		</section>
 
 		{#if entwurf && data.pruefung && !data.pruefung.ok}
-			<div class="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+			<div class="rounded-lg border border-klaeren bg-klaeren-hell p-4 text-sm text-klaeren">
 				<p class="font-medium">Vor dem Abschließen noch offen:</p>
 				<ul class="mt-1 list-inside list-disc">
 					{#each data.pruefung.fehler as f (f)}<li>{f}</li>{/each}
@@ -172,48 +169,51 @@
 		{/if}
 		<div class="dokument-rahmen overflow-x-auto"><RechnungsDokument dok={data.dok} /></div>
 	</div>
-	<aside class="space-y-4 text-sm text-stone-600 xl:max-w-sm">
-		<section class="rounded-lg bg-white p-5 shadow-sm">
+	<aside class="rand-karte text-sm text-leise">
+		<section>
 			<h2 class="text-base font-semibold text-stone-900">So geht es weiter</h2>
 			<ol class="mt-2 list-inside list-decimal space-y-1">
 				<li>Entwurf bearbeiten und abschließen – dann gibt es die Angebotsnummer.</li>
 				<li>PDF herunterladen und an den Kunden schicken.</li>
 				<li>
-					Zusage: „Angenommen …“ mit Datum – dabei wird die Rechnung erstellt oder eine vorhandene
-					verknüpft.
+					Zusage: „Annahme erfassen“ mit Datum – dabei wird die Rechnung erstellt oder eine
+					vorhandene verknüpft.
 				</li>
 			</ol>
 		</section>
 	</aside>
 </main>
 
-<dialog
-	bind:this={annahmeDialog}
-	class="m-auto w-full max-w-md rounded-xl p-0 shadow-xl backdrop:bg-black/40"
->
+<dialog bind:this={annahmeDialog} class="m-auto w-full max-w-md fenster">
 	<form
 		method="POST"
 		action={aktion('annehmen')}
 		use:enhance={schliessenBeiErfolg(() => annahmeDialog)}
-		class="space-y-4 p-6"
+		class="space-y-4"
 	>
 		<h2 class="ueberschrift-abschnitt">Angebot angenommen</h2>
-		<label class="block text-sm text-stone-700"
+		<label class="feld-label"
 			>Angenommen am<input
 				type="date"
 				name="datum"
 				value={data.heute}
 				min={a.angebotsdatum}
 				required
-				class="mt-1 block w-full rounded-md border-stone-300"
+				class="mt-1 feld"
 			/></label
 		>
 		<fieldset class="space-y-2 text-sm">
 			<legend class="font-medium text-stone-700">Rechnung</legend>
 			<label class="flex items-start gap-2"
-				><input type="radio" name="rechnung" value="neu" bind:group={rechnungWahl} class="mt-0.5" />
+				><input
+					type="radio"
+					name="rechnung"
+					value="neu"
+					bind:group={rechnungWahl}
+					class="mt-0.5 border-linie-stark"
+				/>
 				<span
-					>Rechnungsentwurf aus diesem Angebot erstellen<span class="block text-xs text-stone-500"
+					>Rechnungsentwurf aus diesem Angebot erstellen<span class="block text-klein text-leise"
 						>Kunde und Positionen werden übernommen</span
 					></span
 				></label
@@ -225,15 +225,11 @@
 						name="rechnungWahlArt"
 						checked={rechnungWahl !== 'neu'}
 						onchange={() => (rechnungWahl = String(data.rechnungen[0].id))}
-						class="mt-0.5"
+						class="mt-0.5 border-linie-stark"
 					/>
 					<span class="flex-1"
 						>Mit vorhandener Rechnung verknüpfen
-						<select
-							class="mt-1 block w-full rounded-md border-stone-300 text-sm"
-							disabled={rechnungWahl === 'neu'}
-							bind:value={rechnungWahl}
-						>
+						<select class="mt-1 feld" disabled={rechnungWahl === 'neu'} bind:value={rechnungWahl}>
 							{#each data.rechnungen as r (r.id)}<option value={String(r.id)}
 									>{r.nummer ?? 'Entwurf'} · {formatDatum(r.datum)} · {formatEuro(r.brutto)}</option
 								>{/each}
@@ -247,47 +243,38 @@
 				>
 			{/if}
 		</fieldset>
-		<div class="flex justify-end gap-3">
-			<button type="button" class="text-sm text-stone-600" onclick={() => annahmeDialog?.close()}
+		<div class="flex flex-wrap justify-end gap-3">
+			<button type="button" class="knopf-sekundaer" onclick={() => annahmeDialog?.close()}
 				>Abbrechen</button
 			>
-			<button class="{knopf} bg-teal-700 text-white hover:bg-teal-800">Speichern</button>
+			<button class="knopf-primaer">Annahme speichern</button>
 		</div>
 	</form>
 </dialog>
 
-<dialog
-	bind:this={ablehnungDialog}
-	class="m-auto w-full max-w-md rounded-xl p-0 shadow-xl backdrop:bg-black/40"
->
+<dialog bind:this={ablehnungDialog} class="m-auto w-full max-w-md fenster">
 	<form
 		method="POST"
 		action={aktion('ablehnen')}
 		use:enhance={schliessenBeiErfolg(() => ablehnungDialog)}
-		class="space-y-4 p-6"
+		class="space-y-4"
 	>
 		<h2 class="ueberschrift-abschnitt">Angebot abgelehnt</h2>
-		<label class="block text-sm text-stone-700"
-			>Datum<input
-				type="date"
-				name="datum"
-				value={data.heute}
-				required
-				class="mt-1 block w-full rounded-md border-stone-300"
-			/></label
+		<label class="feld-label"
+			>Datum<input type="date" name="datum" value={data.heute} required class="mt-1 feld" /></label
 		>
-		<label class="block text-sm text-stone-700"
-			>Notiz <span class="text-stone-500">(intern, optional)</span><input
+		<label class="feld-label"
+			>Notiz <span class="text-leise">(intern, optional)</span><input
 				name="notiz"
 				placeholder="z. B. Budget fehlt, später nochmal fragen"
-				class="mt-1 block w-full rounded-md border-stone-300"
+				class="mt-1 feld"
 			/></label
 		>
-		<div class="flex justify-end gap-3">
-			<button type="button" class="text-sm text-stone-600" onclick={() => ablehnungDialog?.close()}
+		<div class="flex flex-wrap justify-end gap-3">
+			<button type="button" class="knopf-sekundaer" onclick={() => ablehnungDialog?.close()}
 				>Abbrechen</button
 			>
-			<button class="{knopf} bg-stone-800 text-white hover:bg-stone-900">Speichern</button>
+			<button class="knopf-primaer">Ablehnung speichern</button>
 		</div>
 	</form>
 </dialog>

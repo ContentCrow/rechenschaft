@@ -20,7 +20,7 @@
 	);
 	let sendet = $state(false);
 	const gesendet = $derived(form && 'gesendet' in form && form.gesendet === data.art);
-	const karte = 'rounded-lg bg-white p-4 shadow-sm md:p-6';
+	const karte = 'blatt p-4 md:p-6';
 
 	// Vorschau des eigenen Textes nach dem Filter, solange der Bereich offen ist
 	let formular = $state<HTMLFormElement>();
@@ -48,16 +48,11 @@
 >
 
 <Kopfzeile titel="Rückmeldung" />
-<nav
-	class="flex gap-1 overflow-x-auto border-b border-stone-200 bg-white px-2 whitespace-nowrap md:px-6"
-	aria-label="Art der Rückmeldung"
->
+<nav class="reiterleiste" aria-label="Art der Rückmeldung">
 	{#each tabs as t (t.art)}
 		<a
 			href={resolve(`rueckmeldung?art=${t.art}`)}
-			class="flex items-center gap-2 border-b-2 px-3 py-3 text-sm {data.art === t.art
-				? 'border-teal-700 font-medium text-teal-800'
-				: 'border-transparent text-stone-600 hover:text-stone-900'}"
+			class="reiter"
 			aria-current={data.art === t.art ? 'page' : undefined}
 			><Icon name={t.icon} klasse="size-4" />{t.label}</a
 		>
@@ -69,14 +64,14 @@
 		{#if gesendet}
 			<section class={karte} role="status">
 				<h2 class="flex items-center gap-2 ueberschrift-abschnitt">
-					<Icon name="haken" klasse="size-5 text-teal-700" />Danke, wir haben es angenommen
+					<Icon name="haken" klasse="size-5 text-stein-text" />Danke, wir haben es angenommen
 				</h2>
 				<p class="mt-2 text-normal">
 					{fehler
 						? 'Deine Fehlermeldung geht jetzt per E-Mail an das Projekt. Wir schauen sie uns an; wenn du eine E-Mail-Adresse angegeben hast, melden wir uns bei Rückfragen.'
 						: 'Dein Vorschlag geht jetzt per E-Mail an das Projekt. Wir lesen jeden Vorschlag; wenn du eine E-Mail-Adresse angegeben hast, melden wir uns bei Rückfragen.'}
 				</p>
-				<a href={resolve(`rueckmeldung?art=${data.art}`)} class="mt-4 knopf-sekundaer"
+				<a href={resolve(`rueckmeldung?art=${data.art}`)} class="mt-4 knopf-primaer"
 					>Noch eine Rückmeldung</a
 				>
 			</section>
@@ -127,7 +122,7 @@
 				<label class="block">
 					<span class="feld-label"
 						>{fehler ? 'Was hast du davor gemacht?' : 'Wofür brauchst du es?'}
-						<span class="font-normal text-stone-500">(freiwillig)</span></span
+						<span class="font-normal text-leise">(freiwillig)</span></span
 					>
 					<textarea
 						name="kontext"
@@ -141,8 +136,7 @@
 				</label>
 				<label class="block">
 					<span class="feld-label"
-						>E-Mail für Rückfragen <span class="font-normal text-stone-500">(freiwillig)</span
-						></span
+						>E-Mail für Rückfragen <span class="font-normal text-leise">(freiwillig)</span></span
 					>
 					<input
 						type="email"
@@ -155,17 +149,17 @@
 				</label>
 
 				{#if fehler && data.vorschau}
-					<div class="rounded-md border border-stone-200 p-3">
+					<div class="rounded-md border border-linie p-3">
 						<label class="flex items-start gap-2 text-sm">
 							<input
 								type="checkbox"
 								name="mitDaten"
 								checked={werte ? werte.mitDaten : true}
-								class="mt-0.5 rounded border-stone-300"
+								class="mt-0.5 rounded border-linie-stark"
 							/>
 							<span>
 								<strong>Fehlerprotokoll und Systemdaten mitsenden</strong>
-								<span class="block text-stone-600">
+								<span class="block text-leise">
 									{data.vorschau.eintraege
 										? `${data.vorschau.eintraege} ${data.vorschau.eintraege === 1 ? 'Eintrag' : 'Einträge'} aus den letzten 30 Tagen`
 										: 'Keine Einträge in den letzten 30 Tagen'} · App-Version, Betriebssystem, Datenbank-Stand
@@ -180,20 +174,20 @@
 								Fehlertexte können einzelne Angaben enthalten, die der Filter nicht erkennt (z. B.
 								einen Betrag). Sieh das Protokoll kurz durch oder entferne den Haken.
 							</p>
-							<dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
+							<dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-klein">
 								{#each Object.entries(data.vorschau.system) as [k, v] (k)}
-									<dt class="text-stone-500">{k}</dt>
+									<dt class="text-leise">{k}</dt>
 									<dd class="break-all text-stone-800">{v}</dd>
 								{/each}
 							</dl>
 							<pre
-								class="mt-3 max-h-80 overflow-auto rounded-md bg-stone-100 p-3 text-xs whitespace-pre-wrap text-stone-800">{data
+								class="mt-3 max-h-80 overflow-auto rounded-md bg-stein p-3 text-klein whitespace-pre-wrap text-stone-800">{data
 									.vorschau.protokoll || 'Das Fehlerprotokoll ist leer.'}</pre>
 						</details>
 					</div>
 				{/if}
 
-				<div class="rounded-md border border-stone-200 p-3 text-sm">
+				<div class="rounded-md border border-linie p-3 text-sm">
 					<p class="text-stone-700">
 						<strong>Bitte prüfe deinen Text und entferne vertrauliche Angaben.</strong>
 						Bekannte Namen, Anschriften, Kontakt-, Steuer- und Bankdaten ersetzt Rechenschaft vor dem
@@ -211,13 +205,13 @@
 							>Meinen Text so ansehen, wie er gesendet wird</summary
 						>
 						<div
-							class="mt-2 max-h-60 space-y-2 overflow-auto rounded-md bg-stone-100 p-3 whitespace-pre-wrap text-stone-800"
+							class="mt-2 max-h-60 space-y-2 overflow-auto rounded-md bg-stein p-3 whitespace-pre-wrap text-stone-800"
 							aria-live="polite"
 						>
 							{#if eigenerText?.text || eigenerText?.kontext}
 								{#if eigenerText.text}<p>{eigenerText.text}</p>{/if}
 								{#if eigenerText.kontext}<p>{eigenerText.kontext}</p>{/if}
-							{:else}<p class="text-stone-500">Noch kein Text eingegeben.</p>{/if}
+							{:else}<p class="text-leise">Noch kein Text eingegeben.</p>{/if}
 						</div>
 					</details>
 				</div>
@@ -233,7 +227,7 @@
 			</form>
 
 			{#if form && 'nichtGesendet' in form && form.nichtGesendet && werte}
-				<section class="{karte} space-y-3 border-l-4 border-red-600" role="alert">
+				<section class="{karte} space-y-3 border-l-4 border-l-rot" role="alert">
 					<h2 class="ueberschrift-klein">Nicht gesendet</h2>
 					<p class="text-normal">{form.fehler}</p>
 					<p class="text-normal">

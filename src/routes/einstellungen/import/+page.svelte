@@ -4,6 +4,8 @@
 	import { aktion } from '#lib/aktion.js';
 	import { enhance } from '$app/forms';
 	import Hinweis from '#lib/components/Hinweis.svelte';
+	import Status from '#lib/components/Status.svelte';
+	import type { Status as Aussehen } from '#lib/domain/status.js';
 	import { kundenName } from '#lib/domain/kunde.js';
 	import RechnungsImport from '#lib/components/RechnungsImport.svelte';
 	import EuerImport from '#lib/components/EuerImport.svelte';
@@ -28,14 +30,12 @@
 	const importierbar = $derived(
 		vorschau ? vorschau.zeilen.filter((z) => z.fehler.length === 0 && !z.vorhanden) : []
 	);
-	const statusText = (z: { fehler: string[]; vorhanden: boolean }) =>
-		z.fehler.length ? 'Fehler' : z.vorhanden ? 'Vorhanden' : 'Neu';
-	const statusKlasse = (z: { fehler: string[]; vorhanden: boolean }) =>
+	const standVon = (z: { fehler: string[]; vorhanden: boolean }): [string, Aussehen] =>
 		z.fehler.length
-			? 'bg-red-100 text-red-800'
+			? ['Fehler', ['rot', 'dreieck']]
 			: z.vorhanden
-				? 'bg-stone-100 text-stone-600'
-				: 'bg-teal-100 text-teal-800';
+				? ['Vorhanden', ['ruht', 'haken']]
+				: ['Neu', ['laeuft', 'plus']];
 	const mitLaden = () => {
 		laeuft = true;
 		return async ({ update }: { update: () => Promise<void> }) => {
@@ -47,25 +47,34 @@
 
 <svelte:head><title>Import · Rechenschaft</title></svelte:head>
 
-<div class="mx-auto max-w-5xl space-y-10">
+<div class="max-w-5xl space-y-10">
 	<nav class="flex flex-wrap gap-2 text-sm" aria-label="Bereiche">
-		<a href="#rechenschaft" class="rounded-full bg-white px-4 py-2 shadow-sm hover:bg-stone-50"
+		<a href="#rechenschaft" class="knopf-sekundaer whitespace-normal"
 			>Rechenschaft: Export & Import</a
 		>
-		<a href="#fremd" class="rounded-full bg-white px-4 py-2 shadow-sm hover:bg-stone-50"
+		<a href="#fremd" class="knopf-sekundaer whitespace-normal"
 			>Aus invoiz, EÜR-Tabelle & Word übernehmen</a
 		>
 	</nav>
 
 	<div id="rechenschaft" class="scroll-mt-24 space-y-6">
-		<header class="border-b-2 border-teal-700 pb-2">
-			<h2 class="text-2xl font-semibold">Rechenschaft: Export & Import</h2>
-			<p class="mt-1 text-sm text-stone-600">
+		<header class="pt-2">
+			<h2 class="ueberschrift-seite">Rechenschaft: Export & Import</h2>
+			<p class="mt-1 text-sm text-leise">
 				Eigenes Format – für Umzug und Sicherung zwischen Rechenschaft-Instanzen sowie für Daten aus
 				anderen Programmen über die Importvorlage.
 			</p>
 		</header>
 		<VollExportImport
+			exportPrimaer={!vorschau &&
+				!(
+					form &&
+					(('vollVorschau' in form && form.vollVorschau) ||
+						('teilVorschau' in form && form.teilVorschau) ||
+						('rechnungsVorschau' in form && form.rechnungsVorschau) ||
+						('euerVorschau' in form && form.euerVorschau) ||
+						('wordVorschau' in form && form.wordVorschau))
+				)}
 			vorschau={form && 'vollVorschau' in form ? (form.vollVorschau ?? null) : null}
 			ergebnis={form && 'vollErgebnis' in form ? (form.vollErgebnis ?? null) : null}
 			fehler={form && 'vollFehler' in form ? (form.vollFehler ?? null) : null}
@@ -78,16 +87,16 @@
 	</div>
 
 	<div id="fremd" class="scroll-mt-24 space-y-6">
-		<header class="border-b-2 border-stone-400 pb-2">
-			<h2 class="text-2xl font-semibold">Aus invoiz, EÜR-Tabelle & Word übernehmen</h2>
-			<p class="mt-1 text-sm text-stone-600">
+		<header class="pt-2">
+			<h2 class="ueberschrift-seite">Aus invoiz, EÜR-Tabelle & Word übernehmen</h2>
+			<p class="mt-1 text-sm text-leise">
 				Einmalige Übernahme der bisherigen Daten: Kunden- und Rechnungslisten aus invoiz (mit
 				Original-PDFs) sowie Ausgaben, Finanzierungen und Zahlungsdaten aus der EÜR-Excel-Tabelle.
 			</p>
 		</header>
-		<section class="rounded-lg bg-white p-6 shadow-sm">
+		<section class="blatt p-4 md:p-6">
 			<h2 class="ueberschrift-abschnitt">Kunden aus invoiz importieren</h2>
-			<ol class="mt-2 list-inside list-decimal space-y-1 text-sm text-stone-600">
+			<ol class="mt-2 list-inside list-decimal space-y-1 text-sm text-leise">
 				<li>
 					In invoiz: <b>Kunden</b> → <b>Spalten</b> → <b>Alle Spalten auswählen</b> (mehr Daten im Export).
 				</li>
@@ -111,9 +120,7 @@
 						required
 						text="Kundenliste (.xlsx) hierher ziehen"
 					/>
-					<button
-						disabled={laeuft}
-						class="rounded-full bg-teal-700 px-5 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-50"
+					<button disabled={laeuft} class="knopf-sekundaer"
 						>{laeuft ? 'Wird gelesen …' : 'Vorschau anzeigen'}</button
 					>
 				</div>
@@ -125,8 +132,8 @@
 		</section>
 
 		{#if ergebnis}
-			<section class="rounded-lg bg-white p-6 shadow-sm">
-				<p class="text-teal-800">
+			<section class="blatt p-4 md:p-6">
+				<p class="rounded-md bg-stein p-3 text-stein-text">
 					✓ {ergebnis.angelegt} Kunden importiert{ergebnis.uebersprungen
 						? `, ${ergebnis.uebersprungen} bereits vorhandene übersprungen`
 						: ''}.
@@ -138,23 +145,23 @@
 		{/if}
 
 		{#if vorschau}
-			<section class="rounded-lg bg-white shadow-sm">
-				<div class="flex flex-wrap items-start justify-between gap-4 border-b border-stone-200 p-6">
+			<section class="blatt">
+				<div class="flex flex-wrap items-start justify-between gap-4 border-b border-linie p-6">
 					<div>
 						<h2 class="ueberschrift-abschnitt">Vorschau: {vorschau.dateiname}</h2>
-						<p class="mt-1 text-sm text-stone-600">
+						<p class="mt-1 text-sm text-leise">
 							{vorschau.zeilen.length} Zeilen ·
 							<span class="text-teal-800">{importierbar.length} neu</span>
 							·
 							{vorschau.zeilen.filter((z) => z.vorhanden).length} vorhanden (werden übersprungen) ·
-							<span class="text-red-700"
+							<span class="text-rot"
 								>{vorschau.zeilen.filter((z) => z.fehler.length).length} fehlerhaft</span
 							>
 						</p>
-						{#if vorschau.unbekannteSpalten.length}<p class="mt-1 text-xs text-stone-500">
+						{#if vorschau.unbekannteSpalten.length}<p class="mt-1 text-klein text-leise">
 								Nicht übernommene Spalten: {vorschau.unbekannteSpalten.join(', ')}
 							</p>{/if}
-						<p class="mt-1 text-xs text-stone-500">
+						<p class="mt-1 text-klein text-leise">
 							Firmennamen enthalten in invoiz oft den Ansprechpartner. Den kannst du danach im
 							Kunden ins Feld „Namenszusatz“ verschieben.
 						</p>
@@ -165,42 +172,37 @@
 							name="daten"
 							value={JSON.stringify(importierbar.map((z) => z.werte))}
 						/>
-						<button
-							disabled={importierbar.length === 0 || laeuft}
-							class="rounded-full bg-teal-700 px-5 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-50"
+						<button disabled={importierbar.length === 0 || laeuft} class="knopf-primaer"
 							>{importierbar.length} Kunden importieren</button
 						>
 					</form>
 				</div>
 				<div class="overflow-x-auto">
 					<table class="w-full text-left text-sm">
-						<thead class="border-b border-stone-200 text-stone-500">
+						<thead class="border-b border-linie text-leise">
 							<tr>
-								<th class="px-4 py-2 font-medium">Status</th>
-								<th class="px-4 py-2 font-medium whitespace-nowrap">Nr.</th>
-								<th class="px-4 py-2 font-medium">Typ</th>
-								<th class="px-4 py-2 font-medium">Name</th>
-								<th class="px-4 py-2 font-medium">Adresse</th>
-								<th class="px-4 py-2 font-medium">Kontakt</th>
-								<th class="px-4 py-2 font-medium">Hinweise</th>
+								<th class="px-4 py-2 font-semibold">Status</th>
+								<th class="px-4 py-2 font-semibold whitespace-nowrap">Nr.</th>
+								<th class="px-4 py-2 font-semibold">Typ</th>
+								<th class="px-4 py-2 font-semibold">Name</th>
+								<th class="px-4 py-2 font-semibold">Adresse</th>
+								<th class="px-4 py-2 font-semibold">Kontakt</th>
+								<th class="px-4 py-2 font-semibold">Hinweise</th>
 							</tr>
 						</thead>
 						<tbody>
 							{#each vorschau.zeilen as z (z.zeile)}
-								<tr class="border-b border-stone-100 align-top last:border-0">
-									<td class="px-4 py-2"
-										><span class="rounded-full px-2 py-0.5 text-xs font-medium {statusKlasse(z)}"
-											>{statusText(z)}</span
-										></td
-									>
+								{@const [text, stand] = standVon(z)}
+								<tr class="border-b border-linie align-top last:border-0">
+									<td class="px-4 py-2"><Status {text} status={stand} /></td>
 									<td class="px-4 py-2 whitespace-nowrap tabular-nums">{z.werte.nummer}</td>
 									<td class="px-4 py-2">{z.werte.typ === 'firma' ? 'Firma' : 'Privat'}</td>
 									<td class="px-4 py-2">{kundenName(z.werte)}</td>
 									<td class="px-4 py-2">{z.werte.strasse}<br />{z.werte.plz} {z.werte.ort}</td>
 									<td class="px-4 py-2">{z.werte.email}<br />{z.werte.telefon}</td>
-									<td class="px-4 py-2 text-xs">
-										{#each z.fehler as f (f)}<p class="text-red-700">{f}</p>{/each}
-										{#each z.hinweise as h (h)}<p class="text-stone-500">{h}</p>{/each}
+									<td class="px-4 py-2 text-klein">
+										{#each z.fehler as f (f)}<p class="text-rot">{f}</p>{/each}
+										{#each z.hinweise as h (h)}<p class="text-leise">{h}</p>{/each}
 									</td>
 								</tr>
 							{/each}

@@ -4,6 +4,59 @@
  * Änderungen hier wirken überall.
  */
 
+/*
+ * Gemeinsame Gestaltung mit der Website: Teal auf warmem Stein.
+ * Teal sagt „hier bist du“ und „das kommt als Nächstes“, Ocker und Rot nur, wenn etwas zu tun ist.
+ * Abgeschlossenes ist Stein. Mint gehört der dunklen Seitenleiste. Dunkle Werte weiter unten.
+ */
+@theme {
+	--font-sans: 'Open Sans', system-ui, sans-serif;
+	--text-klein: 0.8125rem;
+	--text-klein--line-height: 1.125rem;
+	--radius-md: 7px;
+	--radius-lg: 10px;
+	--radius-xl: 14px;
+	--color-seite: #f5f4f1;
+	--color-flaeche: #ffffff;
+	--color-flaeche-2: #f8f7f5;
+	--color-linie: #e4e0db;
+	--color-linie-stark: #898279;
+	--color-leise: #645e57;
+	/* Etwas dunkler als bei Tailwind, damit kleine Schrift auch auf dem Grund der Seite lesbar ist */
+	--color-stone-500: oklch(53% 0.013 58.071);
+	--color-stein: #efede9;
+	--color-stein-text: #57514b;
+	/** Das Vorjahr in Diagrammen */
+	--color-vergleich: #a8a199;
+	/* Zweite Reihe im Diagramm (Ausgaben neben Einnahmen) */
+	--color-reihe-2: #c2701c;
+	--color-klaeren: #794900;
+	--color-klaeren-hell: #fff1d2;
+	--color-rot: #a32a25;
+	--color-rot-hell: #fceae7;
+	--color-teal-50: #eef8f6;
+	--color-teal-100: #dcf3ee;
+	--color-teal-200: #b7e4db;
+	--color-teal-300: #8bded0;
+	--color-teal-400: #4db6a8;
+	--color-teal-500: #1c9187;
+	--color-teal-600: #00837a;
+	--color-teal-700: #00756e;
+	--color-teal-800: #005f59;
+	--color-teal-900: #004a46;
+	--color-teal-950: #002e2b;
+	/* Seitenleiste, in beiden Darstellungen gleich */
+	--color-leiste: #1c1917;
+	--color-leiste-text: #e6e2de;
+	--color-leiste-leise: #b9b2ab;
+	--color-leiste-aktiv: #34312d;
+	--color-leiste-rand: #6b645e;
+	--color-mint: #8bded0;
+}
+:root {
+	--schatten: 0 1px 3px rgb(33 30 27 / 0.06);
+}
+
 /* Eingaben nie fett – auch wenn das umgebende Label font-medium ist */
 @layer base {
 	/* Tailwind 4 zeigt bei Knöpfen keine Hand mehr – für alle klickbaren Knöpfe wieder einschalten */
@@ -18,14 +71,32 @@
 	:root textarea {
 		font-weight: 400;
 	}
+	/* `:root`, weil das Formular-Plugin sein Grau genauer trifft */
+	:root ::placeholder {
+		color: var(--color-leise);
+		opacity: 1;
+	}
+
+	/* Der Rahmen des Browsers ist auf dunklem Grund nicht zu sehen */
+	:focus-visible {
+		outline: 3px solid var(--color-teal-600);
+		outline-offset: 2px;
+	}
+	.immer-dunkel :focus-visible {
+		outline-color: var(--color-mint);
+		outline-offset: -2px;
+	}
 }
 
 /* Überschriften */
 @utility ueberschrift-seite {
-	@apply text-base font-semibold md:text-xl;
+	@apply text-[1.1875rem]/6 font-semibold tracking-tight md:text-[1.375rem]/7;
 }
 @utility ueberschrift-abschnitt {
 	@apply text-lg font-semibold;
+}
+@utility ueberschrift-teil {
+	@apply text-[0.9375rem]/[1.375rem] font-semibold;
 }
 @utility ueberschrift-klein {
 	@apply text-sm font-semibold text-stone-700;
@@ -36,21 +107,21 @@
 	@apply text-sm text-stone-800;
 }
 @utility text-hinweis {
-	@apply text-xs text-stone-500;
+	@apply text-klein text-leise;
 }
 
 /* Knöpfe */
 @utility knopf {
-	@apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors disabled:opacity-50;
+	@apply inline-flex items-center justify-center gap-[7px] rounded-full px-[15px] py-[7px] text-sm/5 font-semibold whitespace-nowrap transition-colors disabled:opacity-50;
 }
 @utility knopf-primaer {
-	@apply knopf bg-teal-700 text-white hover:bg-teal-800;
+	@apply knopf border border-transparent bg-teal-700 px-[18px] text-white hover:bg-teal-800 active:bg-teal-900;
 }
 @utility knopf-sekundaer {
-	@apply knopf border border-stone-300 bg-white text-stone-800 hover:border-stone-400 hover:bg-stone-100;
+	@apply knopf border border-linie-stark bg-flaeche text-stone-900 hover:border-teal-700 hover:bg-teal-50 hover:text-teal-800 active:bg-teal-100;
 }
 @utility knopf-gefahr {
-	@apply knopf text-red-700 hover:bg-red-50;
+	@apply knopf border border-transparent text-rot hover:bg-rot-hell;
 }
 /*
  * Volles Rot für Gefahr-Knöpfe und Zähler: in Hell und Dunkel gleich (dunkelrot, weiße Schrift).
@@ -63,15 +134,55 @@
 		background-color: oklch(44.4% 0.177 26.899);
 	}
 }
-/* Runder Symbol-Knopf (z. B. Löschen ✕) */
 /* Runder Symbol-Knopf mit Rand (Drucken, Export, Blättern) – Größe bei Bedarf mit size-9 o. Ä. */
 @utility knopf-symbol {
-	@apply flex size-10 shrink-0 items-center justify-center rounded-full border border-stone-300 text-stone-700 transition-colors hover:border-teal-600 hover:bg-teal-50 hover:text-teal-800 focus-visible:ring-2 focus-visible:ring-teal-600/40 focus-visible:outline-none;
+	@apply flex size-10 shrink-0 items-center justify-center rounded-full border border-linie-stark text-stone-700 transition-colors hover:border-teal-700 hover:bg-teal-50 hover:text-teal-800;
+}
+
+/*
+ * Reiter, Filter und Umschalter. Was gewählt ist, sagt allein aria-current bzw. aria-pressed –
+ * Aussehen und Vorlesen können so nicht auseinanderlaufen.
+ */
+@utility reiterleiste {
+	@apply flex gap-1 overflow-x-auto border-b border-linie bg-flaeche px-2 whitespace-nowrap md:px-3 print:hidden;
+}
+@utility reiter {
+	@apply flex h-11 shrink-0 items-center gap-2 px-3 text-sm text-leise hover:bg-flaeche-2 hover:text-teal-800 focus-visible:outline-offset-[-4px];
+	&[aria-current] {
+		@apply bg-transparent font-semibold text-teal-800;
+		box-shadow: inset 0 -3px var(--color-teal-700);
+	}
+}
+/* Eintrag einer Untergliederung am linken Rand (Einstellungen auf breiten Bildschirmen) */
+@utility randreiter {
+	@apply flex min-h-8 items-center rounded-md px-3 py-1 text-sm text-stone-700 hover:bg-stein hover:text-teal-800;
+	&[aria-current] {
+		@apply bg-teal-50 font-semibold text-teal-800;
+		box-shadow: inset 3px 0 var(--color-teal-700);
+	}
+}
+@utility filterpille {
+	@apply inline-flex h-8 items-center gap-1.5 rounded-full px-[11px] text-sm whitespace-nowrap text-leise hover:bg-flaeche hover:text-teal-800;
+	&[aria-current],
+	&[aria-pressed='true'] {
+		@apply bg-teal-50 font-semibold text-teal-800;
+		box-shadow: inset 0 0 0 1px var(--color-teal-700);
+	}
+}
+@utility umschalter {
+	@apply inline-flex w-fit rounded-full border border-linie-stark bg-flaeche p-0.5 text-sm;
+	& > * {
+		@apply inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-leise hover:bg-flaeche-2 hover:text-teal-800;
+	}
+	& > [aria-current],
+	& > [aria-pressed='true'] {
+		@apply bg-teal-700 font-semibold text-white;
+	}
 }
 
 /* Eintrag in einem Aufklappmenü (Menue.svelte) */
 @utility menue-eintrag {
-	@apply block w-full px-4 py-2 text-left text-sm whitespace-normal text-stone-800 hover:bg-stone-50 focus-visible:bg-stone-50;
+	@apply block w-full px-4 py-2 text-left text-sm whitespace-normal text-stone-900 hover:bg-teal-50 hover:text-teal-800 focus-visible:bg-teal-50 focus-visible:outline-offset-[-3px];
 }
 
 @utility knopf-rund {
@@ -80,15 +191,103 @@
 
 /* Eingabefelder */
 @utility feld {
-	@apply w-full rounded-md border-stone-300 text-sm;
+	@apply min-h-[38px] w-full rounded-md border-linie-stark px-[11px] py-[7px] text-sm/[1.375rem] hover:border-teal-700;
+	/* Platz für den Auswahlpfeil */
+	&:is(select) {
+		@apply pr-9;
+	}
 }
 @utility feld-label {
-	@apply block text-sm font-medium text-stone-700;
+	@apply block text-sm font-semibold text-stone-800;
+}
+
+/* Fortschritt: ohne Eigenes zeichnet Chromium ihn grün. Unbekannter Anteil: die Leiste pulsiert */
+@utility fortschritt {
+	@apply h-1.5 appearance-none;
+	&::-webkit-progress-bar {
+		@apply rounded-full bg-linie;
+	}
+	&::-webkit-progress-value {
+		@apply rounded-full bg-teal-700;
+	}
+	&:indeterminate {
+		@apply animate-pulse;
+	}
+	&:indeterminate::-webkit-progress-bar {
+		@apply bg-teal-700;
+	}
+}
+
+/* Blatt: Fläche für Tabellen und Einzelheiten */
+@utility blatt {
+	@apply rounded-lg border border-linie bg-flaeche;
+	box-shadow: var(--schatten);
+}
+
+/* Seite mit Randspalte: links die Arbeit, rechts die Karte mit Ergebnis und nächstem Schritt */
+@utility mit-rand {
+	@apply xl:grid xl:grid-cols-[minmax(0,1fr)_clamp(20rem,26vw,24.5rem)] xl:items-start xl:pr-6;
+}
+@utility rand-karte {
+	@apply blatt p-5 max-xl:mx-3 max-xl:mb-3 md:max-xl:mx-6 xl:sticky xl:top-20 xl:mt-4;
+}
+
+/* Die gewählte Zeile einer Tabelle, deren Einzelheiten daneben stehen */
+@utility zeile-gewaehlt {
+	@apply bg-teal-50;
+	& > td:first-child {
+		box-shadow: inset 3px 0 var(--color-teal-700);
+	}
+}
+
+/* Dialog über der Seite; Breite je nach Inhalt daneben, z. B. „m-auto w-[min(500px,92vw)] fenster“ */
+@utility fenster {
+	@apply rounded-xl bg-flaeche p-6 text-sm text-stone-900;
+	box-shadow: 0 16px 44px rgb(33 30 27 / 0.24);
+	&::backdrop {
+		background: rgb(28 25 23 / 0.46);
+	}
+}
+
+/*
+ * Tabelle der Buchhaltung: Zeilen 34 px, Kopf leise, Ziffern gleich breit. Zahlenspalten bekommen
+ * „text-right“. Endsummen tragen den Doppelstrich – nur sie.
+ */
+@utility kontotabelle {
+	@apply w-full text-left text-sm tabular-nums;
+	& th {
+		@apply h-9 border-b border-linie bg-flaeche-2 px-3 text-klein font-semibold whitespace-nowrap text-leise;
+	}
+	& thead tr:first-child > th:first-child {
+		border-top-left-radius: 9px;
+	}
+	& thead tr:first-child > th:last-child {
+		border-top-right-radius: 9px;
+	}
+	& td {
+		@apply h-[34px] border-b border-linie px-3;
+	}
+	& tbody:last-child > tr:last-child > td {
+		border-bottom: 0;
+	}
+	& tfoot td {
+		@apply h-[42px] border-t border-b-0 border-t-linie-stark font-semibold;
+	}
+}
+@utility endsumme {
+	@apply inline-block font-bold;
+	border-bottom: 3px double currentColor;
+	margin-bottom: -3px;
 }
 
 /* Tooltips (Info-Symbol, eingeklapptes Menü) */
 @utility tooltip {
 	@apply rounded-md bg-stone-800 px-2.5 py-1.5 text-xs leading-snug font-normal text-white shadow-lg;
+}
+/* Bezugspunkt für den Tooltip im eingeklappten Menü: so schneidet ihn der Scrollbereich nicht ab */
+@utility tipp-anker {
+	anchor-name: --tipp;
+	anchor-scope: --tipp;
 }
 
 /* ------------------------------------------------------------------ Hell / Dunkel */
@@ -102,9 +301,23 @@
 @media screen {
 	:root[data-theme='dark'] {
 		color-scheme: dark;
-		--seite: oklch(14.7% 0.004 49.25);
-		--feld: oklch(18.5% 0.005 50);
-		--color-white: oklch(21.6% 0.006 56.043);
+		--color-seite: #151412;
+		--color-flaeche: #211f1d;
+		--color-flaeche-2: #2a2825;
+		--color-linie: #413d38;
+		--color-linie-stark: #938b82;
+		--color-leise: #c2bbb3;
+		--color-stein: #393531;
+		--color-stein-text: #e2ddd7;
+		--color-vergleich: #8d867f;
+		--color-reihe-2: #c97f35;
+		--schatten: 0 1px 3px rgb(0 0 0 / 0.2);
+		--color-klaeren: #ffd58a;
+		--color-klaeren-hell: #493719;
+		--color-rot: #ffbbb4;
+		--color-rot-hell: #502927;
+		--feld: #1a1816;
+		--color-white: #211f1d;
 		--color-stone-50: oklch(18.5% 0.005 50);
 		--color-stone-100: oklch(26.8% 0.007 34.298);
 		--color-stone-200: oklch(32% 0.008 50);
@@ -116,14 +329,15 @@
 		--color-stone-800: oklch(92.3% 0.003 48.717);
 		--color-stone-900: oklch(96% 0.002 90);
 		--color-stone-950: oklch(98.5% 0.001 106.423);
-		--color-teal-50: oklch(25% 0.04 190);
-		--color-teal-100: oklch(30% 0.05 188);
-		--color-teal-200: oklch(38.6% 0.063 188.416);
-		--color-teal-300: oklch(43.7% 0.078 188.216);
-		--color-teal-700: oklch(77.7% 0.152 181.912);
-		--color-teal-800: oklch(85.5% 0.138 181.071);
-		--color-teal-900: oklch(91% 0.096 180.426);
-		--color-teal-950: oklch(95.3% 0.051 180.801);
+		--color-teal-50: #17302c;
+		--color-teal-100: #19443e;
+		--color-teal-200: #245a52;
+		--color-teal-300: #2f7268;
+		--color-teal-600: #5fc9ba;
+		--color-teal-700: #72d9cb;
+		--color-teal-800: #9cebdd;
+		--color-teal-900: #c3f3ea;
+		--color-teal-950: #e2faf5;
 		--color-red-50: oklch(25% 0.06 25);
 		--color-red-100: oklch(30% 0.08 25);
 		--color-red-200: oklch(36% 0.1 25);
@@ -164,17 +378,17 @@
 		--color-stone-800: oklch(26.8% 0.007 34.298);
 		--color-stone-900: oklch(21.6% 0.006 56.043);
 		--color-stone-950: oklch(14.7% 0.004 49.25);
-		--color-teal-50: oklch(98.4% 0.014 180.72);
-		--color-teal-100: oklch(95.3% 0.051 180.801);
-		--color-teal-200: oklch(91% 0.096 180.426);
-		--color-teal-300: oklch(85.5% 0.138 181.071);
-		--color-teal-400: oklch(77.7% 0.152 181.912);
-		--color-teal-500: oklch(70.4% 0.14 182.503);
-		--color-teal-600: oklch(60% 0.118 184.704);
-		--color-teal-700: oklch(51.1% 0.096 186.391);
-		--color-teal-800: oklch(43.7% 0.078 188.216);
-		--color-teal-900: oklch(38.6% 0.063 188.416);
-		--color-teal-950: oklch(27.7% 0.046 192.524);
+		--color-teal-50: #eef8f6;
+		--color-teal-100: #dcf3ee;
+		--color-teal-200: #b7e4db;
+		--color-teal-300: #8bded0;
+		--color-teal-400: #4db6a8;
+		--color-teal-500: #1c9187;
+		--color-teal-600: #00837a;
+		--color-teal-700: #00756e;
+		--color-teal-800: #005f59;
+		--color-teal-900: #004a46;
+		--color-teal-950: #002e2b;
 		--color-red-50: oklch(97.1% 0.013 17.38);
 		--color-red-100: oklch(93.6% 0.032 17.717);
 		--color-red-200: oklch(88.5% 0.062 18.334);
@@ -202,13 +416,8 @@
 		background-color: var(--feld);
 	}
 	:root[data-theme='dark'] :is([type='checkbox'], [type='radio']) {
-		color: oklch(60% 0.118 184.704);
+		color: #00837a;
 	}
-}
-
-/* Seitenhintergrund (hell: stone-100, dunkel: fast schwarz) */
-@utility bg-seite {
-	background-color: var(--seite, var(--color-stone-100));
 }
 
 /* Papieransicht (Rechnung, Angebot) auf der Detailseite verkleinert, damit das Blatt ganz zu sehen ist */

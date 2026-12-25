@@ -19,8 +19,8 @@
 	{#each andere as [k, v] (k)}<input type="hidden" name={k} value={v} />{/each}
 	<label class="block">
 		<span class="sr-only">{platzhalter}</span>
-		<span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-stone-400"
-			><Icon name="suche" klasse="size-4" /></span
+		<span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-leise"
+			><Icon name="suche" klasse="size-[18px]" /></span
 		>
 		<input
 			type="search"
@@ -28,7 +28,7 @@
 			value={page.url.searchParams.get(name) ?? ''}
 			placeholder={platzhalter}
 			autocomplete="off"
-			class="h-10 w-full rounded-md border-stone-300 py-0 pl-9 text-sm leading-10"
+			class="feld pl-[38px]"
 			oninput={(e) => e.currentTarget.form?.requestSubmit()}
 		/>
 	</label>

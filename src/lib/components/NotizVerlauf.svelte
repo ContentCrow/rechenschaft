@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Status from '#lib/components/Status.svelte';
 	import InfoTipp from '#lib/components/InfoTipp.svelte';
 	import { mitBestaetigung } from '#lib/bestaetigung.svelte.js';
 	import { aktion } from '#lib/aktion.js';
@@ -36,6 +37,7 @@
 		todos: TodoKurz[];
 	};
 	let {
+		sekundaer = false,
 		notizen,
 		todos = [],
 		kundeId = null,
@@ -44,6 +46,7 @@
 		titel = 'Notizverlauf',
 		alleLink = null
 	}: {
+		sekundaer?: boolean;
 		titel?: string;
 		/** Link „Alle Notizen“ (z. B. auf der Übersicht, wo nur die neuesten gezeigt werden). */
 		alleLink?: ResolvedPathname | null;
@@ -56,6 +59,7 @@
 		fehler?: { notizId: number; text: string } | null;
 	} = $props();
 
+	const mitTodos = $derived(page.data.module?.todos ?? true);
 	const IMMER_OFFEN = 3;
 	let suche = $state('');
 	let bearbeiten = $state<number | null>(null);
@@ -63,7 +67,7 @@
 	const sichtbar = $derived(
 		suche.trim()
 			? notizen.filter((n) =>
-					`${n.text} ${n.kundeName} ${n.todos.map((t) => t.titel).join(' ')}`
+					`${n.text} ${n.kundeName} ${mitTodos ? n.todos.map((t) => t.titel).join(' ') : ''}`
 						.toLowerCase()
 						.includes(suche.trim().toLowerCase())
 				)
@@ -152,8 +156,8 @@
 				bearbeitTodos = [];
 			}
 		};
-	const feld = 'w-full rounded-md border-stone-300 text-sm';
-	const label = 'mb-1 block text-sm font-medium text-stone-700';
+	const feld = 'feld';
+	const label = 'mb-1 feld-label';
 </script>
 
 {#snippet todoZeilen(liste: NeuesTodo[])}
@@ -171,12 +175,12 @@
 				name="todoFaellig"
 				bind:value={t.faellig}
 				aria-label="Fällig am"
-				class="h-9 rounded-md border-stone-300 text-sm"
+				class="feld w-auto"
 			/>
 			<FarbAuswahl name="todoFarbe" bind:wert={t.farbe} />
 			<button
 				type="button"
-				class="px-1 text-stone-400 hover:text-red-700"
+				class="knopf-symbol size-7 hover:border-rot hover:text-rot"
 				aria-label="To-do entfernen"
 				onclick={() => liste.splice(i, 1)}>✕</button
 			>
@@ -184,42 +188,41 @@
 	{/each}
 	<button
 		type="button"
-		class="self-start text-sm text-teal-700 hover:underline"
-		onclick={() => liste.push({ titel: '', faellig: '', farbe: null })}>+ To-do</button
+		class="knopf-sekundaer self-start"
+		onclick={() => liste.push({ titel: '', faellig: '', farbe: null })}>To-do hinzufügen</button
 	>
 {/snippet}
 
 {#snippet todoPunkt(t: TodoKurz)}
 	{@const f = farbeVon(t)}
-	<li class="flex items-center gap-2 text-sm">
+	<li class="flex flex-wrap items-center gap-2 text-sm">
 		<form method="POST" action={aktion('todoVerschieben')} use:enhance>
 			<input type="hidden" name="id" value={t.id} />
 			<input type="hidden" name="status" value={t.status === 'erledigt' ? 'offen' : 'erledigt'} />
 			<button
-				class="flex size-4 items-center justify-center rounded border text-[10px] {t.status ===
+				class="flex size-4 items-center justify-center rounded border text-klein {t.status ===
 				'erledigt'
-					? 'border-teal-700 bg-teal-700 text-white'
-					: 'border-stone-400 hover:border-teal-700'}"
+					? 'border-linie-stark bg-stein text-stein-text'
+					: 'border-linie-stark hover:border-teal-700'}"
 				aria-label={t.status === 'erledigt' ? `${t.titel} wieder öffnen` : `${t.titel} erledigt`}
 				>{t.status === 'erledigt' ? '✓' : ''}</button
 			>
 		</form>
 		{#if f}<span class="size-2 rounded-full {TODO_FARBEN[f].punkt}" title={TODO_FARBEN[f].titel}
 			></span>{/if}
-		<span class={t.status === 'erledigt' ? 'text-stone-400 line-through' : ''}>{t.titel}</span>
-		{#if t.status === 'in_arbeit'}<span
-				class="rounded-full bg-sky-100 px-2 py-0.5 text-xs text-sky-800">in Arbeit</span
-			>{/if}
-		{#if t.faelligAm}<span class="text-xs text-stone-500 tabular-nums"
+		<span class={t.status === 'erledigt' ? 'text-leise line-through' : ''}>{t.titel}</span>
+		{#if t.status === 'in_arbeit'}
+			<Status text="In Arbeit" status={['laeuft', 'halbkreis']} />{/if}
+		{#if t.faelligAm}<span class="text-klein text-leise tabular-nums"
 				>fällig {formatDatum(t.faelligAm)}</span
 			>{/if}
 	</li>
 {/snippet}
 
-<section class="rounded-lg bg-white p-4 shadow-sm md:p-6">
+<section class="blatt p-4 md:p-5">
 	<div class="flex items-baseline justify-between gap-3">
-		<h2 class="ueberschrift-abschnitt">{titel}</h2>
-		{#if alleLink}<a href={alleLink} class="text-sm text-teal-700 hover:underline">Alle Notizen</a
+		<h2 class="ueberschrift-teil">{titel}</h2>
+		{#if alleLink}<a href={alleLink} class="text-sm text-teal-800 hover:underline">Alle Notizen</a
 			>{/if}
 	</div>
 	<form
@@ -263,13 +266,13 @@
 				class="{feld} mt-1"></textarea></label
 		>
 		<div class="flex flex-col gap-2 sm:col-span-2">
-			{#if neueTodos.length}<p class="text-sm font-medium text-stone-700">
+			{#if mitTodos && neueTodos.length}<p class="text-sm font-medium text-stone-700">
 					To-dos zu dieser Notiz
 				</p>{/if}
-			{@render todoZeilen(neueTodos)}
-			{#if fehler && fehler.notizId === 0}<p class="text-sm text-red-700">{fehler.text}</p>{/if}
+			{#if mitTodos}{@render todoZeilen(neueTodos)}{/if}
+			{#if fehler && fehler.notizId === 0}<p class="text-sm text-rot">{fehler.text}</p>{/if}
 			<button
-				class="h-10 self-end rounded-full bg-teal-700 px-5 text-sm font-medium text-white hover:bg-teal-800"
+				class="self-end {sekundaer || bearbeiten !== null ? 'knopf-sekundaer' : 'knopf-primaer'}"
 				>Notiz hinzufügen</button
 			>
 		</div>
@@ -281,40 +284,40 @@
 			bind:value={suche}
 			aria-label="Notizen durchsuchen"
 			placeholder="Notizen durchsuchen"
-			class="h-9 w-full rounded-md border-stone-300 text-sm sm:w-64"
+			class="feld sm:w-64"
 		/>
 		<!-- eslint-disable svelte/no-navigation-without-resolve -- aktuelle Seite, page.url.pathname enthält den Basispfad schon -->
 		<a
 			href={reihenfolgeLink}
 			data-sveltekit-replacestate
 			data-sveltekit-reset="false"
-			class="text-teal-700 hover:underline"
+			class="text-teal-800 hover:underline"
 			>{neuesteZuerst ? '↓ Neueste zuerst' : '↑ Älteste zuerst'}</a
 		>
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
-		<span class="text-stone-500">{sichtbar.length} von {notizen.length}</span>
+		<span class="text-leise">{sichtbar.length} von {notizen.length}</span>
 		{#if einklappbar.length && !suche.trim()}
 			<button
 				type="button"
-				class="ml-auto flex items-center gap-1 rounded-md px-2 py-1 text-stone-600 hover:bg-stone-100"
+				class="ml-auto knopf-sekundaer"
 				onclick={alleUmschalten}
 				title={alleOffen ? 'Ältere Notizen zuklappen' : 'Alle Notizen aufklappen'}
 				aria-label={alleOffen ? 'Ältere Notizen zuklappen' : 'Alle Notizen aufklappen'}
 			>
 				<Icon name={alleOffen ? 'zuklappen' : 'aufklappen'} klasse="size-4" />
-				<span class="text-xs">{alleOffen ? 'Alle zuklappen' : 'Alle aufklappen'}</span>
+				<span class="text-klein">{alleOffen ? 'Alle zuklappen' : 'Alle aufklappen'}</span>
 			</button>
 		{/if}
 	</div>
 
-	<ol class="mt-4 space-y-0 border-l-2 border-teal-100 pl-5">
+	<ol class="mt-4 space-y-0 border-l-2 border-linie pl-5">
 		{#each sichtbar as n (n.id)}
 			{@const offen = istOffen(n)}
 			<li class="relative pb-5" id="notiz-{n.id}">
 				<span
-					class="absolute top-1.5 -left-[27px] size-3 rounded-full border-2 border-white {offen
+					class="absolute top-1.5 -left-[27px] size-3 rounded-full border-2 border-flaeche {offen
 						? 'bg-teal-600'
-						: 'bg-teal-200'}"
+						: 'bg-linie-stark'}"
 				></span>
 				{#if bearbeiten === n.id}
 					<form
@@ -331,15 +334,15 @@
 							value={n.datum}
 							required
 							aria-label="Datum"
-							class="h-10 rounded-md border-stone-300 text-sm"
+							class="feld w-auto"
 						/>
 						<textarea name="text" rows="5" required aria-label="Notiz" class={feld}
 							>{n.text}</textarea
 						>
 						<div class="flex flex-col gap-2 sm:col-start-2">
-							{#if kandidaten(n).length}
+							{#if mitTodos && kandidaten(n).length}
 								<input type="hidden" name="verknuepfungGesendet" value="1" />
-								<fieldset class="rounded-md border border-stone-200 p-3">
+								<fieldset class="rounded-md border border-linie p-3">
 									<legend class="px-1 text-sm font-medium text-stone-700">Verknüpfte To-dos</legend>
 									{#each kandidaten(n) as t (t.id)}
 										<label class="flex items-center gap-2 py-0.5 text-sm">
@@ -348,29 +351,29 @@
 												name="verknuepft"
 												value={t.id}
 												checked={t.notizId === n.id}
-												class="rounded border-stone-300"
+												class="rounded border-linie-stark"
 											/>
-											<span class={t.status === 'erledigt' ? 'text-stone-400 line-through' : ''}
+											<span class={t.status === 'erledigt' ? 'text-leise line-through' : ''}
 												>{t.titel}</span
 											>
-											{#if t.notizId && t.notizId !== n.id}<span class="text-xs text-stone-400"
+											{#if t.notizId && t.notizId !== n.id}<span class="text-klein text-leise"
 													>(an anderer Notiz)</span
 												>{/if}
 										</label>
 									{/each}
 								</fieldset>
 							{/if}
-							{@render todoZeilen(bearbeitTodos)}
-							{#if fehler && fehler.notizId === n.id}<p class="text-sm text-red-700">
+							{#if mitTodos}{@render todoZeilen(bearbeitTodos)}{/if}
+							{#if fehler && fehler.notizId === n.id}<p class="text-sm text-rot">
 									{fehler.text}
 								</p>{/if}
 							<div class="flex gap-2">
-								<button class="rounded-full bg-teal-700 px-4 py-1.5 text-sm text-white"
-									>Speichern</button
+								<button class={sekundaer ? 'knopf-sekundaer' : 'knopf-primaer'}
+									>Notiz speichern</button
 								>
 								<button
 									type="button"
-									class="text-sm text-stone-600"
+									class="knopf-sekundaer"
 									onclick={() => {
 										bearbeiten = null;
 										bearbeitTodos = [];
@@ -380,7 +383,7 @@
 						</div>
 					</form>
 				{:else}
-					<div class="flex items-baseline gap-3">
+					<div class="flex flex-wrap items-baseline gap-3">
 						{#if n.id === neuesteId}
 							<span class="text-sm font-semibold tabular-nums">{formatDatum(n.datum)}</span>
 						{:else}
@@ -389,27 +392,26 @@
 								class="flex items-baseline gap-1 text-sm font-semibold tabular-nums hover:text-teal-800"
 								aria-expanded={offen}
 								onclick={() => manuell.set(n.id, !offen)}
-								><span class="inline-block w-3 text-xs text-stone-400">{offen ? '▾' : '▸'}</span
+								><span class="inline-block w-3 text-klein text-leise">{offen ? '▾' : '▸'}</span
 								>{formatDatum(n.datum)}</button
 							>
 						{/if}
 						{#if kundeId === null && n.kundeId}<a
 								href={resolve(`notizen?kunde=${n.kundeId}`)}
-								class="truncate text-sm text-teal-700 hover:underline">{n.kundeName}</a
+								class="truncate text-sm text-teal-800 hover:underline">{n.kundeName}</a
 							>{/if}
-						{#if n.quelle === 'import'}<span class="text-xs text-stone-400">importiert</span>{/if}
+						{#if n.quelle === 'import'}<span class="text-klein text-leise">importiert</span>{/if}
 						{#if !offen}
-							<span class="min-w-0 flex-1 truncate text-sm text-stone-500"
-								>{n.text.split('\n')[0]}</span
+							<span class="min-w-0 flex-1 truncate text-sm text-leise">{n.text.split('\n')[0]}</span
 							>
-							{#if n.todos.length}<span class="text-xs whitespace-nowrap text-stone-400"
+							{#if mitTodos && n.todos.length}<span class="text-klein whitespace-nowrap text-leise"
 									>☑ {n.todos.filter((t) => t.status === 'erledigt').length}/{n.todos.length}</span
 								>{/if}
 						{:else}
-							<span class="ml-auto flex gap-3 text-xs">
+							<span class="ml-auto flex gap-3 text-klein">
 								<button
 									type="button"
-									class="text-teal-700 hover:underline"
+									class="text-teal-800 hover:underline"
 									onclick={() => {
 										bearbeitTodos = [];
 										bearbeiten = n.id;
@@ -425,7 +427,7 @@
 									)}
 								>
 									<input type="hidden" name="id" value={n.id} /><button
-										class="text-red-700 hover:underline">Löschen</button
+										class="text-rot hover:underline">Löschen</button
 									>
 								</form>
 							</span>
@@ -433,8 +435,8 @@
 					</div>
 					{#if offen}
 						<FormatierterText text={n.text} klasse="mt-1 text-sm" />
-						{#if n.todos.length}
-							<ul class="mt-2 space-y-1 rounded-md bg-stone-50 p-2">
+						{#if mitTodos && n.todos.length}
+							<ul class="mt-2 space-y-1 rounded-md bg-flaeche-2 p-2">
 								{#each n.todos as t (t.id)}{@render todoPunkt(t)}{/each}
 							</ul>
 						{/if}
@@ -442,7 +444,7 @@
 				{/if}
 			</li>
 		{:else}
-			<li class="text-sm text-stone-500">
+			<li class="text-sm text-leise">
 				{notizen.length ? 'Keine Treffer.' : 'Noch keine Notizen.'}
 			</li>
 		{/each}

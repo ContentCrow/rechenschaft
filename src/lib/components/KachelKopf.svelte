@@ -29,17 +29,17 @@
 	}
 </script>
 
-<div class="flex items-center gap-3 md:hidden">
+<div class="flex flex-wrap items-center gap-3 md:hidden">
 	{#if auswahl && ids}
-		<label class="flex items-center gap-2 py-1 text-sm text-stone-600">
+		<label class="flex items-center gap-2 py-1 text-sm text-leise">
 			<AuswahlAlle {auswahl} {ids} /> Alle
 		</label>
 	{/if}
-	{#if zusatz}<span class="text-sm text-stone-500 tabular-nums">{zusatz}</span>{/if}
-	<label class="ml-auto flex items-center gap-2 text-sm text-stone-600">
+	{#if zusatz}<span class="text-sm text-leise tabular-nums">{zusatz}</span>{/if}
+	<label class="ml-auto flex min-w-0 items-center gap-2 text-sm text-leise">
 		<span class="sr-only">Sortierung</span>
 		<select
-			class="h-9 rounded-md border-stone-300 py-0 pr-8 text-sm"
+			class="feld w-auto max-w-full pr-9"
 			value={wert}
 			onchange={(e) => waehle(e.currentTarget.value)}
 		>

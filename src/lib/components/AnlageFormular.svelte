@@ -34,7 +34,7 @@
 		kleinunternehmer: boolean;
 	} = $props();
 
-	const feld = 'mt-1 w-full rounded-md border-stone-300 aria-invalid:border-red-500';
+	const feld = 'mt-1 feld aria-invalid:border-rot';
 	const v = (k: string) => (werte[k] ?? '') as string;
 	// Startwerte: das Formular wird bei neuen Daten per {#key} neu aufgebaut.
 	const w0 = untrack(() => werte);
@@ -98,7 +98,7 @@
 </script>
 
 {#snippet fehlertext(name: string)}
-	{#if fehler[name]}<span class="mt-1 block text-xs text-red-600">{fehler[name]}</span>{/if}
+	{#if fehler[name]}<span class="mt-1 block text-klein text-rot">{fehler[name]}</span>{/if}
 {/snippet}
 
 <form
@@ -112,12 +112,12 @@
 			senden = false;
 		};
 	}}
-	class="mx-auto max-w-3xl space-y-8 rounded-lg bg-white p-4 shadow-sm md:p-8"
+	class="mx-auto max-w-3xl space-y-6 blatt p-4 md:p-6"
 >
-	<section class="grid gap-4 md:grid-cols-[10rem_1fr]">
-		<h2 class="ueberschrift-abschnitt">Anschaffung</h2>
+	<section class="grid gap-4 lg:grid-cols-[10rem_minmax(0,1fr)]">
+		<h2 class="ueberschrift-teil">Anschaffung</h2>
 		<div class="space-y-4">
-			<label class="block text-sm font-medium text-stone-700"
+			<label class="feld-label"
 				>Bezeichnung<input
 					name="bezeichnung"
 					value={v('bezeichnung')}
@@ -126,8 +126,8 @@
 					aria-invalid={fehler.bezeichnung ? 'true' : undefined}
 				/>{@render fehlertext('bezeichnung')}</label
 			>
-			<div class="grid grid-cols-2 gap-3">
-				<label class="block text-sm font-medium text-stone-700"
+			<div class="grid gap-3 sm:grid-cols-2">
+				<label class="feld-label"
 					>Anschaffungsdatum<input
 						type="date"
 						name="anschaffungsdatum"
@@ -135,11 +135,11 @@
 						class={feld}
 						aria-invalid={fehler.anschaffungsdatum ? 'true' : undefined}
 					/>{@render fehlertext('anschaffungsdatum')}<span
-						class="mt-1 block text-xs font-normal text-stone-500">Lieferung bzw. Übergabe</span
+						class="mt-1 block text-klein font-normal text-leise">Lieferung bzw. Übergabe</span
 					></label
 				>
-				<label class="block text-sm font-medium text-stone-700"
-					>Bezahlt am <span class="font-normal text-stone-500">(falls abweichend)</span><input
+				<label class="feld-label"
+					>Bezahlt am <span class="font-normal text-leise">(falls abweichend)</span><input
 						type="date"
 						name="zahlungsdatum"
 						value={v('zahlungsdatum')}
@@ -147,23 +147,23 @@
 					/>{@render fehlertext('zahlungsdatum')}</label
 				>
 			</div>
-			<div class="grid grid-cols-2 gap-3">
-				<label class="block text-sm font-medium text-stone-700"
+			<div class="grid gap-3 sm:grid-cols-2">
+				<label class="feld-label"
 					>Kaufpreis brutto (€)<input
 						name="brutto"
 						bind:value={brutto}
 						inputmode="decimal"
-						class={feld}
+						class="{feld} text-right tabular-nums"
 						aria-invalid={fehler.brutto ? 'true' : undefined}
 					/>{@render fehlertext('brutto')}</label
 				>
-				<label class="block text-sm font-medium text-stone-700"
+				<label class="feld-label"
 					>enthaltene USt (%)<input
 						name="steuersatz"
 						bind:value={satz}
 						inputmode="decimal"
 						list="steuersaetze"
-						class={feld}
+						class="{feld} text-right tabular-nums"
 					/>{@render fehlertext('steuersatz')}</label
 				>
 				<datalist id="steuersaetze"
@@ -172,7 +172,7 @@
 				>
 			</div>
 			{#if betraege}
-				<p class="text-sm text-stone-600">
+				<p class="text-sm text-leise">
 					Netto {formatEuro(betraege.netto)} (Prüfgröße für die Grenzen) · Anschaffungskosten
 					<b>{formatEuro(betraege.ak)}</b>
 					{kleinunternehmer ? '(brutto – als Kleinunternehmer ohne Vorsteuerabzug)' : '(netto)'}
@@ -181,8 +181,8 @@
 		</div>
 	</section>
 
-	<section class="grid gap-4 border-t border-stone-200 pt-6 md:grid-cols-[10rem_1fr]">
-		<h2 class="ueberschrift-abschnitt">
+	<section class="grid gap-4 border-t border-linie pt-6 lg:grid-cols-[10rem_minmax(0,1fr)]">
+		<h2 class="ueberschrift-teil">
 			Abschreibung <InfoTipp
 				text="Nutzungsdauer: Richtwerte aus der amtlichen AfA-Tabelle des BMF (z. B. Büromöbel 13 Jahre, Pkw 6 Jahre, Smartphone/Kamera je nach Gerät) – bitte für dein Gut nachschlagen."
 			/>
@@ -194,7 +194,7 @@
 				<label
 					class="flex gap-3 rounded-md border p-3 text-sm {methode === key
 						? 'border-teal-600 bg-teal-50'
-						: 'border-stone-200'} {ok ? '' : 'opacity-40'}"
+						: 'border-linie'} {ok ? '' : 'bg-flaeche-2 text-leise'}"
 				>
 					<input
 						type="radio"
@@ -202,21 +202,21 @@
 						value={key}
 						bind:group={methode}
 						disabled={!ok}
-						class="mt-0.5"
+						class="mt-0.5 border-linie-stark"
 					/>
 					<span>
 						<span class="font-medium">{METHODEN[key].titel}</span>
 						{#if empfohlen === key}<span
-								class="ml-2 rounded-full bg-teal-100 px-2 py-0.5 text-xs text-teal-800"
+								class="ml-2 rounded-full bg-teal-100 px-2 py-0.5 text-klein text-teal-800"
 								>Vorschlag</span
 							>{/if}
-						<span class="mt-0.5 block text-xs text-stone-500">{erklaerung[key]}</span>
+						<span class="mt-0.5 block text-klein text-leise">{erklaerung[key]}</span>
 					</span>
 				</label>
 			{/each}
 			{@render fehlertext('methode')}
 			{#if methode === 'linear'}
-				<label class="block w-48 text-sm font-medium text-stone-700"
+				<label class="feld-label w-48"
 					>Nutzungsdauer (Jahre)<input
 						type="number"
 						min="1"
@@ -230,43 +230,44 @@
 				<input type="hidden" name="nutzungsdauer" value="1" />
 			{/if}
 			{#if plan.length}
-				<table class="mt-2 w-full max-w-md text-sm">
-					<thead class="text-left text-stone-500"
-						><tr
-							><th class="py-1 font-medium">Jahr</th><th class="py-1 text-right font-medium">AfA</th
-							><th class="py-1 text-right font-medium">Restwert</th></tr
-						></thead
-					>
-					<tbody>
-						{#each plan as p (p.jahr)}
-							<tr class="border-t border-stone-100"
-								><td class="py-1">{p.jahr}</td><td class="py-1 text-right tabular-nums"
-									>{formatEuro(p.afaCent)}</td
-								><td class="py-1 text-right tabular-nums">{formatEuro(p.restwertCent)}</td></tr
-							>
-						{/each}
-					</tbody>
-				</table>
+				<div class="mt-2 max-w-md overflow-x-auto">
+					<table class="kontotabelle">
+						<thead class="text-left text-leise"
+							><tr
+								><th class="py-1 font-medium">Jahr</th><th class="py-1 text-right font-medium"
+									>AfA</th
+								><th class="py-1 text-right font-medium">Restwert</th></tr
+							></thead
+						>
+						<tbody>
+							{#each plan as p (p.jahr)}
+								<tr class="border-t border-linie"
+									><td class="py-1">{p.jahr}</td><td class="py-1 text-right tabular-nums"
+										>{formatEuro(p.afaCent)}</td
+									><td class="py-1 text-right tabular-nums">{formatEuro(p.restwertCent)}</td></tr
+								>
+							{/each}
+						</tbody>
+					</table>
+				</div>
 			{/if}
 		</div>
 	</section>
 
-	<section class="grid gap-4 border-t border-stone-200 pt-6 md:grid-cols-[10rem_1fr]">
-		<h2 class="ueberschrift-abschnitt">Belege</h2>
+	<section class="grid gap-4 border-t border-linie pt-6 lg:grid-cols-[10rem_minmax(0,1fr)]">
+		<h2 class="ueberschrift-teil">Belege</h2>
 		<div class="space-y-3">
 			<BelegAuswahl bind:this={belegAuswahl} />
 			{@render fehlertext('belege')}
-			<label class="block text-sm font-medium text-stone-700"
+			<label class="feld-label"
 				>Bemerkung<input name="bemerkung" value={v('bemerkung')} class={feld} /></label
 			>
 		</div>
 	</section>
 
-	<div class="flex justify-end border-t border-stone-200 pt-6">
-		<button
-			disabled={senden}
-			class="rounded-full bg-teal-700 px-5 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-50"
-			>{senden ? 'Speichere …' : 'Speichern'}</button
+	<div class="flex justify-end border-t border-linie pt-6">
+		<button disabled={senden} class="knopf-primaer"
+			>{senden ? 'Speichere …' : 'Anlage speichern'}</button
 		>
 	</div>
 	{#if gespeichert}<Hinweis />{/if}

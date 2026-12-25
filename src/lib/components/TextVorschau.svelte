@@ -5,11 +5,11 @@
 </script>
 
 {#if text.trim() === ''}
-	<span class="text-stone-400 italic">– kein Text –</span>
+	<span class="text-leise italic">– kein Text –</span>
 {:else}
 	<span class="whitespace-pre-line"
 		>{#each segmente as s, i (i)}{#if s.platzhalter}<em
-					class="font-semibold {s.bekannt ? '' : 'text-red-700 underline decoration-wavy'}"
+					class="font-semibold {s.bekannt ? '' : 'text-rot underline decoration-wavy'}"
 					title={s.bekannt
 						? 'Platzhalter – hier mit Beispielwert'
 						: 'Unbekannter Platzhalter – Tippfehler?'}>{s.text}</em

@@ -1,10 +1,12 @@
 <!-- Eingabefeld mit Vorschlagsliste (Kunde, Artikel). Freitext bleibt möglich. -->
 <script lang="ts" generics="T extends { id: number; label: string; zusatz?: string }">
+	import { tick } from 'svelte';
+
 	let {
 		optionen,
 		wert = $bindable(''),
 		platzhalter = '',
-		klasse = '',
+		klasse = 'feld',
 		eingabeName,
 		beschriftung,
 		beiAuswahl,
@@ -37,13 +39,19 @@
 		beiAuswahl(o);
 		offen = false;
 	}
+	/** Mit den Pfeiltasten gewählten Treffer in der Liste sichtbar halten */
+	async function markiere(i: number) {
+		aktiv = Math.max(0, Math.min(i, treffer.length - 1));
+		await tick();
+		document.getElementById(`${id}-${treffer[aktiv]?.id}`)?.scrollIntoView({ block: 'nearest' });
+	}
 	function taste(e: KeyboardEvent) {
 		if (e.key === 'ArrowDown') {
 			offen = true;
-			aktiv = Math.min(aktiv + 1, treffer.length - 1);
+			markiere(aktiv + 1);
 			e.preventDefault();
 		} else if (e.key === 'ArrowUp') {
-			aktiv = Math.max(aktiv - 1, 0);
+			markiere(aktiv - 1);
 			e.preventDefault();
 		} else if (e.key === 'Enter' && offen && treffer[aktiv]) {
 			waehle(treffer[aktiv]);
@@ -83,22 +91,22 @@
 		<ul
 			{id}
 			role="listbox"
-			class="absolute z-20 mt-1 max-h-72 w-full min-w-72 overflow-auto rounded-md border border-stone-200 bg-white py-1 text-sm shadow-lg"
+			class="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-md border border-linie-stark bg-flaeche py-1 text-sm shadow-lg"
 		>
 			{#each treffer as o, i (o.id)}
 				<li role="option" id="{id}-{o.id}" aria-selected={i === aktiv}>
 					<button
 						type="button"
 						tabindex="-1"
-						class="block w-full px-3 py-1.5 text-left {i === aktiv
-							? 'bg-teal-50'
-							: 'hover:bg-stone-50'}"
+						class="block w-full px-3 py-2 text-left wrap-anywhere {i === aktiv
+							? 'bg-teal-50 text-teal-800'
+							: 'hover:bg-flaeche-2'}"
 						onmousedown={(e) => {
 							e.preventDefault();
 							waehle(o);
 						}}
 					>
-						{o.label}{#if o.zusatz}<span class="block text-xs text-stone-500">{o.zusatz}</span>{/if}
+						{o.label}{#if o.zusatz}<span class="block text-klein text-leise">{o.zusatz}</span>{/if}
 					</button>
 				</li>
 			{/each}

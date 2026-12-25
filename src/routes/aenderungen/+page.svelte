@@ -9,6 +9,6 @@
 <svelte:head><title>Neuerungen · Rechenschaft</title></svelte:head>
 
 <Kopfzeile titel="Neuerungen" />
-<main class="p-3 md:p-6">
+<main class="p-3 md:p-6 xl:pt-5">
 	<Aenderungen versionen={data.versionen} installiert={data.installiert} />
 </main>

@@ -7,13 +7,13 @@
 	const farben = Object.entries(TODO_FARBEN);
 </script>
 
-<div class="flex items-center gap-1" role="group" aria-label="Farbe">
+<div class="flex flex-wrap items-center gap-2" role="group" aria-label="Farbe">
 	<input type="hidden" {name} value={wert ?? ''} />
 	<button
 		type="button"
-		class="flex size-6 items-center justify-center rounded-full border border-stone-300 text-xs text-stone-400 {wert
+		class="flex size-6 items-center justify-center rounded-full border border-linie-stark text-klein text-leise {wert
 			? ''
-			: 'ring-2 ring-teal-600 ring-offset-1'}"
+			: 'ring-2 ring-teal-700 ring-offset-2 ring-offset-flaeche'}"
 		aria-pressed={!wert}
 		title="Keine Farbe"
 		aria-label="Keine Farbe"
@@ -23,8 +23,8 @@
 		<button
 			type="button"
 			class="size-6 rounded-full {f.punkt} {wert === schluessel
-				? 'ring-2 ring-teal-600 ring-offset-1'
-				: 'opacity-70 hover:opacity-100'}"
+				? 'ring-2 ring-teal-700 ring-offset-2 ring-offset-flaeche'
+				: 'ring-1 ring-linie-stark hover:ring-teal-700'}"
 			aria-pressed={wert === schluessel}
 			title={f.titel}
 			aria-label={f.titel}

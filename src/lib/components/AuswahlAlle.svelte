@@ -13,7 +13,7 @@
 
 <input
 	type="checkbox"
-	class="rounded border-stone-300"
+	class="rounded border-linie-stark"
 	aria-label="Alle auswählen"
 	checked={alle}
 	indeterminate={teil}

@@ -16,7 +16,7 @@
 
 <select
 	aria-label={label}
-	class="h-10 rounded-md border-stone-300 text-sm"
+	class="feld w-auto max-w-full pr-9"
 	value={page.url.searchParams.get(name) ?? ''}
 	onchange={(e) => wechsel(e.currentTarget.value)}
 >

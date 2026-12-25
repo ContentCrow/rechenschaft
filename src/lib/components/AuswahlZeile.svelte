@@ -13,7 +13,7 @@
 <label class="-m-3 block p-3" onclick={(e) => e.stopPropagation()}>
 	<input
 		type="checkbox"
-		class="rounded border-stone-300"
+		class="rounded border-linie-stark"
 		aria-label="{name} auswählen"
 		checked={auswahl.has(id)}
 		onchange={(e) => (e.currentTarget.checked ? auswahl.add(id) : auswahl.delete(id))}

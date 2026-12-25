@@ -11,7 +11,7 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
-	const karte = 'rounded-lg bg-white p-4 shadow-sm md:p-6';
+	const karte = 'blatt p-4 md:p-6';
 
 	// Zu Privatentnahmen, Einlagen und Darlehensraten gibt es oft nur den Kontoauszug
 	const fehlend = $derived(data.fehlend.filter((p) => p.typ !== 'finanzierung'));
@@ -36,11 +36,11 @@
 <svelte:head><title>Übergabe {data.jahr} · Rechenschaft</title></svelte:head>
 
 {#snippet liste(posten: typeof data.fehlend)}
-	<ul class="mt-3 divide-y divide-stone-100 text-sm">
+	<ul class="mt-3 divide-y divide-linie text-sm">
 		{#each posten as p (`${p.typ}${p.id}`)}
 			<li class="flex items-baseline gap-3 py-2">
 				<a href={ziel(p)} class="min-w-0 flex-1 hover:underline">
-					<span class="block truncate font-medium">{p.bereich} {p.nr} · {p.text}</span>
+					<span class="block truncate font-semibold">{p.bereich} {p.nr} · {p.text}</span>
 					<span class="text-hinweis">
 						{formatDatum(p.datum)} · {p.grund}{p.gebucht ? '' : ` · in ${data.jahr} nicht gebucht`}
 					</span>
@@ -57,9 +57,9 @@
 	zurueck={resolve(`euer?jahr=${data.jahr}`)}
 >
 	{#snippet aktionen()}
-		<label class="flex items-center gap-2 text-sm text-stone-600"
+		<label class="flex items-center gap-2 text-sm text-leise"
 			>Berichtsjahr<select
-				class="rounded-md border-stone-300 text-sm"
+				class="feld w-auto pr-9"
 				value={data.jahr}
 				onchange={(ev) => {
 					geladen = null;
@@ -88,9 +88,9 @@
 				'Vorgang mit Beleg',
 				'Vorgänge mit Beleg'
 			)} ·
-			{#if fehlend.length}<span class="font-medium text-amber-800"
+			{#if fehlend.length}<span class="font-semibold text-klaeren"
 					>⚠ {zahl(fehlend.length, 'Beleg fehlt', 'Belege fehlen')}</span
-				>{:else}<span class="text-teal-800">✓ alle Belege vorhanden</span>{/if}
+				>{:else}<span class="text-stein-text">✓ alle Belege vorhanden</span>{/if}
 		</p>
 	</section>
 
@@ -111,7 +111,7 @@
 					}}
 					class="mt-4"
 				>
-					<button class="knopf-sekundaer" disabled={erzeugt}
+					<button class="knopf-sekundaer whitespace-normal" disabled={erzeugt}
 						>{erzeugt
 							? 'PDFs werden erzeugt …'
 							: `${zahl(erzeugbar, 'Rechnungs-PDF', 'Rechnungs-PDFs')} jetzt erzeugen`}</button
@@ -149,10 +149,10 @@
 	{/if}
 
 	{#if zuKlaeren.length}
-		<section class={karte}>
-			<h2 class="ueberschrift-abschnitt">Mit der Kanzlei klären</h2>
+		<section class="{karte} border-l-4 border-l-klaeren">
+			<h2 class="ueberschrift-abschnitt text-klaeren">Mit der Kanzlei klären</h2>
 			<ul class="mt-3 space-y-2 text-sm text-stone-800">
-				{#each zuKlaeren as h, i (i)}<li class={h.startsWith('  ') ? 'pl-4 text-stone-600' : ''}>
+				{#each zuKlaeren as h, i (i)}<li class={h.startsWith('  ') ? 'pl-4 text-leise' : ''}>
 						{h.trim()}
 					</li>{/each}
 			</ul>
@@ -169,12 +169,14 @@
 		{/if}
 		<div class="mt-4 flex flex-wrap gap-3">
 			{#if data.einrichtungFehlt.length}
-				<a href={resolve('/einstellungen/datev')} class="knopf-primaer">DATEV einrichten</a>
+				<a href={resolve('/einstellungen/datev')} class="knopf-primaer whitespace-normal"
+					>DATEV einrichten</a
+				>
 			{:else}
 				<a
 					href={resolve(`euer/datev?jahr=${data.jahr}`)}
 					download
-					class="knopf-primaer"
+					class="knopf-primaer whitespace-normal"
 					onclick={() => (geladen = `DATEV_${data.jahr}.zip`)}
 					>{fehlend.length
 						? 'Trotzdem mit DATEV-Stapel herunterladen'
@@ -189,13 +191,13 @@
 			>
 		</div>
 		{#if geladen}
-			<p role="status" class="mt-4 rounded bg-teal-50 p-3 text-sm text-teal-900">
+			<p role="status" class="mt-4 rounded-md bg-stein p-3 text-sm text-stein-text">
 				{geladen}: {zahl(belege, 'Vorgang', 'Vorgänge')} mit Beleg{fehlend.length
 					? `, ${zahl(fehlend.length, 'Beleg fehlt', 'Belege fehlen')} (im Verzeichnis vermerkt)`
 					: ''}{zuKlaeren.length ? '. Offene Hinweise stehen oben' : ''}.
 			</p>
 		{/if}
-		<p class="mt-4 text-sm text-stone-600">
+		<p class="mt-4 text-sm text-leise">
 			Das ZIP ist <strong>nicht verschlüsselt</strong> und enthält Namen, Beträge und Belege. Gib es nur
 			über einen geschützten Weg weiter, etwa das Portal der Kanzlei.
 		</p>

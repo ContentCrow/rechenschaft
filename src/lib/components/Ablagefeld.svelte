@@ -19,7 +19,8 @@
 		filtern = true,
 		text,
 		hinweis,
-		klasse = ''
+		klasse = '',
+		flach = false
 	}: {
 		accept: string;
 		mehrere?: boolean;
@@ -34,6 +35,8 @@
 		/** Kleine Zeile darunter, z. B. erlaubte Formate. */
 		hinweis?: string;
 		klasse?: string;
+		/** Eine Zeile hoch, wenn das Ablegen nur nebenbei vorkommt */
+		flach?: boolean;
 	} = $props();
 
 	let feld: HTMLInputElement | undefined = $state();
@@ -98,9 +101,11 @@
 
 <div class={klasse}>
 	<label
-		class="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed px-4 py-5 text-center text-sm transition-colors focus-within:ring-2 focus-within:ring-teal-600/40 {ueber
+		class="flex cursor-pointer items-center justify-center rounded-lg border border-dashed text-sm transition-colors has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-teal-600 {flach
+			? 'flex-wrap gap-x-3 px-4 py-2.5'
+			: 'flex-col gap-1 px-4 py-5 text-center'} {ueber
 			? 'border-teal-600 bg-teal-50 text-teal-900'
-			: 'border-stone-300 bg-stone-50 text-stone-600 hover:border-stone-400 hover:bg-stone-100'}"
+			: 'border-linie-stark bg-flaeche-2 text-stone-800 hover:border-teal-700 hover:bg-teal-50'}"
 		ondragenter={(e) => {
 			if (!ziehtDateien(e)) return;
 			e.preventDefault();
@@ -126,7 +131,10 @@
 			required={required && !beiAuswahl}
 			onchange={gewaehlt}
 		/>
-		<Icon name="hochladen" klasse="size-6 {ueber ? 'text-teal-700' : 'text-stone-400'}" />
+		<Icon
+			name="hochladen"
+			klasse="{flach ? 'size-5' : 'size-6'} {ueber ? 'text-teal-700' : 'text-leise'}"
+		/>
 		<span class="font-medium">
 			{#if ueber}Loslassen zum Hinzufügen{:else}
 				<span class="pointer-coarse:hidden">{zielText} oder <u>auswählen</u></span>
@@ -135,7 +143,7 @@
 				>
 			{/if}
 		</span>
-		{#if hinweis}<span class="text-xs text-stone-500">{hinweis}</span>{/if}
+		{#if hinweis}<span class="text-klein text-leise">{hinweis}</span>{/if}
 	</label>
 	{#if gewaehlte.length}
 		<p class="mt-2 text-sm text-stone-700">
@@ -145,5 +153,5 @@
 				<span class="text-stone-500">{gewaehlte.map((f) => f.name).join(', ')}</span>{/if}
 		</p>
 	{/if}
-	{#if meldung}<p class="mt-2 text-sm text-red-700" role="alert">{meldung}</p>{/if}
+	{#if meldung}<p class="mt-2 text-sm text-rot" role="alert">{meldung}</p>{/if}
 </div>

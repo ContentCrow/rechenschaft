@@ -11,7 +11,7 @@
 <span class="group relative inline-flex align-middle font-normal">
 	<button
 		type="button"
-		class="rounded-full p-0.5 text-stone-400 hover:text-teal-700 focus-visible:text-teal-700"
+		class="rounded-full p-0.5 text-leise hover:text-teal-700 focus-visible:text-teal-700"
 		aria-label="Info: {text}"><Icon name="info" klasse="size-4" /></button
 	>
 	<span

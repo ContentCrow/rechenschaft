@@ -4,6 +4,8 @@
 	import { aktion } from '#lib/aktion.js';
 	import { enhance } from '$app/forms';
 	import Hinweis from '#lib/components/Hinweis.svelte';
+	import Status from '#lib/components/Status.svelte';
+	import type { Status as Aussehen } from '#lib/domain/status.js';
 	import { formatEuro } from '#lib/domain/geld.js';
 	import { formatDatum } from '#lib/domain/datum.js';
 	import type { Analyse } from '#lib/server/importRechnungen.js';
@@ -55,20 +57,20 @@
 			laeuft = false;
 		};
 
-	const aktionText: Record<string, [string, string]> = {
-		neu: ['Neu', 'bg-teal-100 text-teal-800'],
-		'pdf-nachreichen': ['PDF nachreichen', 'bg-sky-100 text-sky-800'],
-		vorhanden: ['Vorhanden', 'bg-stone-100 text-stone-600'],
-		uebersprungen: ['Übersprungen', 'bg-stone-100 text-stone-600'],
-		fehler: ['Fehler', 'bg-red-100 text-red-800']
+	const aktionText: Record<string, [string, Aussehen]> = {
+		neu: ['Neu', ['laeuft', 'plus']],
+		'pdf-nachreichen': ['PDF nachreichen', ['laeuft', 'kette']],
+		vorhanden: ['Vorhanden', ['ruht', 'haken']],
+		uebersprungen: ['Übersprungen', ['ruht', 'durchgestrichen']],
+		fehler: ['Fehler', ['rot', 'dreieck']]
 	};
 	const anzahl = (a: string) => vorschau?.eintraege.filter((e) => e.aktion === a).length ?? 0;
 	const importierbar = $derived(anzahl('neu') + anzahl('pdf-nachreichen'));
 </script>
 
-<section class="rounded-lg bg-white p-6 shadow-sm">
+<section class="blatt p-4 md:p-6">
 	<h2 class="ueberschrift-abschnitt">Rechnungen aus invoiz importieren</h2>
-	<ol class="mt-2 list-inside list-decimal space-y-1 text-sm text-stone-600">
+	<ol class="mt-2 list-inside list-decimal space-y-1 text-sm text-leise">
 		<li>
 			In invoiz: <b>Rechnungen</b> → Listenansicht → <b>Spalten</b> → <b>Alle Spalten auswählen</b>
 			→ <b>Exportieren</b> (.xlsx).
@@ -82,7 +84,7 @@
 			nach Bestätigung.
 		</li>
 	</ol>
-	<p class="mt-2 text-xs text-stone-500">
+	<p class="mt-2 text-klein text-leise">
 		Importierte Rechnungen sind Archivbelege: Das Original-PDF wird unverändert gespeichert und mit
 		Prüfsumme gesichert. Kunden bitte vorher importieren – die Zuordnung erfolgt über die Kunden-Nr.
 		im PDF, sonst über den Namen.
@@ -100,7 +102,7 @@
 			type="button"
 			disabled={laeuft || !dateien?.length}
 			onclick={hochladen}
-			class="rounded-full bg-teal-700 px-5 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-50"
+			class="knopf-sekundaer"
 		>
 			{laeuft
 				? `Lade hoch … ${fortschritt.fertig} / ${fortschritt.gesamt}`
@@ -109,13 +111,13 @@
 	</div>
 	{#if laeuft && fortschritt.gesamt}
 		<div
-			class="mt-3 h-2 w-full overflow-hidden rounded bg-stone-100"
+			class="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-linie"
 			role="progressbar"
 			aria-valuenow={fortschritt.fertig}
 			aria-valuemax={fortschritt.gesamt}
 		>
 			<div
-				class="h-full bg-teal-600 transition-all"
+				class="h-full bg-teal-700 transition-all"
 				style="width:{(fortschritt.fertig / fortschritt.gesamt) * 100}%"
 			></div>
 		</div>
@@ -134,12 +136,12 @@
 </section>
 
 {#if ergebnis}
-	<section class="rounded-lg bg-white p-6 shadow-sm">
-		<p class="text-teal-800">
+	<section class="blatt p-4 md:p-6">
+		<p class="text-stein-text">
 			✓ {ergebnis.rechnungen} Rechnungen und {ergebnis.stornos} Stornorechnungen importiert, {ergebnis.pdfs}
 			PDFs archiviert{ergebnis.nachgereicht ? `, ${ergebnis.nachgereicht} ergänzt` : ''}.
 		</p>
-		<p class="mt-1 text-sm text-stone-600">
+		<p class="mt-1 text-sm text-leise">
 			Bei bezahlten Rechnungen ist das tatsächliche Zahlungsdatum unbekannt; es wurde vorläufig das
 			Rechnungsdatum eingetragen.
 		</p>
@@ -150,20 +152,20 @@
 {/if}
 
 {#if vorschau}
-	<section class="rounded-lg bg-white shadow-sm">
-		<div class="flex flex-wrap items-start justify-between gap-4 border-b border-stone-200 p-6">
+	<section class="blatt">
+		<div class="flex flex-wrap items-start justify-between gap-4 border-b border-linie p-4 md:p-6">
 			<div>
 				<h2 class="ueberschrift-abschnitt">Vorschau Rechnungsimport</h2>
-				<p class="mt-1 text-sm text-stone-600">
+				<p class="mt-1 text-sm text-leise">
 					Tabelle: {vorschau.tabelle ?? '–'} · {vorschau.anzahlPdfs} PDFs ·
 					<span class="text-teal-800">{anzahl('neu')} neu</span> · {anzahl('pdf-nachreichen')} PDF nachreichen
 					· {anzahl('vorhanden')} vorhanden ·
 					{anzahl('uebersprungen')} übersprungen ·
-					<span class="text-red-700">{anzahl('fehler')} Fehler</span>
+					<span class="text-rot">{anzahl('fehler')} Fehler</span>
 				</p>
-				{#each vorschau.allgemein as a (a)}<p class="mt-1 text-sm text-amber-800">{a}</p>{/each}
+				{#each vorschau.allgemein as a (a)}<p class="mt-1 text-sm text-klaeren">{a}</p>{/each}
 				{#if vorschau.ungenutzt.length}
-					<details class="mt-2 text-sm text-amber-800">
+					<details class="mt-2 text-sm text-klaeren">
 						<summary class="cursor-pointer"
 							>{vorschau.ungenutzt.length} PDFs nicht zugeordnet</summary
 						>
@@ -182,57 +184,50 @@
 				}}
 			>
 				<input type="hidden" name="sitzung" value={vorschau.sitzung} />
-				<button
-					disabled={importierbar === 0 || laeuft}
-					class="rounded-full bg-teal-700 px-5 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-50"
-				>
+				<button disabled={importierbar === 0 || laeuft} class="knopf-primaer">
 					{laeuft ? 'Importiere …' : `${importierbar} Rechnungen importieren`}
 				</button>
 			</form>
 		</div>
 		<div class="overflow-x-auto">
-			<table class="w-full text-left text-sm">
-				<thead class="border-b border-stone-200 text-stone-500">
+			<table class="kontotabelle">
+				<thead>
 					<tr>
-						<th class="px-4 py-2 font-medium">Aktion</th>
-						<th class="px-4 py-2 font-medium whitespace-nowrap">Nr.</th>
-						<th class="px-4 py-2 font-medium">Status</th>
-						<th class="px-4 py-2 font-medium">Kunde</th>
-						<th class="px-4 py-2 font-medium whitespace-nowrap">Datum</th>
-						<th class="px-4 py-2 text-right font-medium">Betrag</th>
-						<th class="px-4 py-2 font-medium">PDF</th>
-						<th class="px-4 py-2 font-medium">Hinweise</th>
+						<th>Aktion</th>
+						<th>Nr.</th>
+						<th>Status</th>
+						<th>Kunde</th>
+						<th>Datum</th>
+						<th class="text-right">Betrag</th>
+						<th>PDF</th>
+						<th>Hinweise</th>
 					</tr>
 				</thead>
 				<tbody>
 					{#each vorschau.eintraege as e (e.zeile.zeile)}
 						{@const [t, k] = aktionText[e.aktion]}
-						<tr class="border-b border-stone-100 align-top last:border-0">
-							<td class="px-4 py-2"
-								><span class="rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap {k}"
-									>{t}</span
-								></td
-							>
-							<td class="px-4 py-2 whitespace-nowrap tabular-nums">{e.nummer}</td>
-							<td class="px-4 py-2">{e.zeile.statusRoh}</td>
-							<td class="px-4 py-2"
-								>{e.zeile.kunde}{#if e.kunde}<span class="block text-xs text-stone-500"
-										>→ {e.kunde.nummer}</span
+						<tr class="align-top">
+							<td class="py-1.5"><Status text={t} status={k} /></td>
+							<td class="py-1.5 whitespace-nowrap tabular-nums">{e.nummer}</td>
+							<td class="py-1.5">{e.zeile.statusRoh}</td>
+							<td class="py-1.5"
+								>{e.zeile.kunde}{#if e.kunde}<span class="block text-klein text-leise"
+										>Nr. {e.kunde.nummer}</span
 									>{/if}</td
 							>
-							<td class="px-4 py-2 whitespace-nowrap tabular-nums"
+							<td class="py-1.5 whitespace-nowrap tabular-nums"
 								>{formatDatum(e.zeile.rechnungsdatum)}</td
 							>
-							<td class="px-4 py-2 text-right whitespace-nowrap tabular-nums"
+							<td class="py-1.5 text-right whitespace-nowrap tabular-nums"
 								>{formatEuro(e.zeile.bruttoCent)}</td
 							>
-							<td class="px-4 py-2 text-xs whitespace-nowrap"
+							<td class="py-1.5 text-klein whitespace-nowrap"
 								>{e.pdf ? '✓ Rechnung' : '–'}{#if e.stornoPdf}<br />✓ Storno {e.stornoPdf
 										.nummer}{/if}</td
 							>
-							<td class="px-4 py-2 text-xs">
-								{#each e.fehler as f (f)}<p class="text-red-700">{f}</p>{/each}
-								{#each e.hinweise as h (h)}<p class="text-stone-500">{h}</p>{/each}
+							<td class="py-1.5 text-klein">
+								{#each e.fehler as f (f)}<p class="text-rot">{f}</p>{/each}
+								{#each e.hinweise as h (h)}<p class="text-leise">{h}</p>{/each}
 							</td>
 						</tr>
 					{/each}

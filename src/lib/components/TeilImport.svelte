@@ -4,6 +4,8 @@
 	import { aktion } from '#lib/aktion.js';
 	import { enhance } from '$app/forms';
 	import Hinweis from '#lib/components/Hinweis.svelte';
+	import Status from '#lib/components/Status.svelte';
+	import type { Status as Aussehen } from '#lib/domain/status.js';
 	import { ladeInTeilenHoch } from '#lib/hochladen.js';
 	import type { TeilImportAnalyse } from '#lib/server/teilimport.js';
 
@@ -49,19 +51,19 @@
 	const neuGesamt = $derived(
 		vorschau ? vorschau.tabellen.reduce((s, t) => s + zahl(t, 'neu'), 0) : 0
 	);
-	const marke: Record<string, string> = {
-		neu: 'bg-teal-100 text-teal-800',
-		vorhanden: 'bg-stone-100 text-stone-600',
-		fehler: 'bg-red-100 text-red-800'
+	const marke: Record<string, [string, Aussehen]> = {
+		neu: ['Neu', ['laeuft', 'plus']],
+		vorhanden: ['Vorhanden', ['ruht', 'haken']],
+		fehler: ['Fehler', ['rot', 'dreieck']]
 	};
 </script>
 
-<section class="rounded-lg bg-white p-6 shadow-sm" id="teilimport">
+<section class="blatt p-4 md:p-6" id="teilimport">
 	<h2 class="ueberschrift-abschnitt">Rechenschaft-Teilimport (Importvorlage)</h2>
-	<p class="mt-1 text-sm text-stone-600">
+	<p class="mt-1 text-sm text-leise">
 		Für Daten aus anderen Programmen – ergänzt die vorhandenen Daten.
 	</p>
-	<ol class="mt-2 list-inside list-decimal space-y-1 text-sm text-stone-600">
+	<ol class="mt-2 list-inside list-decimal space-y-1 text-sm text-leise">
 		<li>
 			<a href={resolve('/einstellungen/import/vorlage')} download class="text-teal-700 underline"
 				>Importvorlage herunterladen</a
@@ -88,7 +90,7 @@
 			type="button"
 			disabled={laeuft || !datei?.length}
 			onclick={hochladen}
-			class="rounded-full bg-teal-700 px-5 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-50"
+			class="knopf-sekundaer"
 		>
 			{laeuft ? `Lade hoch … ${Math.round(fortschritt * 100)} %` : 'Hochladen & prüfen'}
 		</button>
@@ -106,48 +108,47 @@
 	</form>
 
 	{#if ergebnis}
-		<p class="mt-4 rounded bg-teal-50 p-3 text-sm text-teal-900">
+		<p class="mt-4 rounded-md bg-stein p-3 text-sm text-stein-text">
 			✓ Übernommen: {Object.entries(ergebnis)
 				.map(([k, v]) => `${v} ${k}`)
 				.join(', ') || 'nichts Neues'}.
 		</p>
 	{:else if vorschau}
 		<div class="mt-4 space-y-4 text-sm">
-			{#each vorschau.allgemein as a (a)}<p class="text-amber-800">{a}</p>{/each}
+			{#each vorschau.allgemein as a (a)}<p class="text-klaeren">{a}</p>{/each}
 			{#each vorschau.tabellen as t (t.name)}
-				<details class="rounded-lg border border-stone-200 p-3" open={zahl(t, 'fehler') > 0}>
+				<details class="rounded-lg border border-linie p-3" open={zahl(t, 'fehler') > 0}>
 					<summary class="cursor-pointer">
 						<b>{t.name}</b>
-						<span class="ml-2 text-stone-600"
+						<span class="ml-2 text-leise"
 							>{zahl(t, 'neu')} neu · {zahl(t, 'vorhanden')} vorhanden ·
-							<span class={zahl(t, 'fehler') ? 'text-red-700' : ''}>{zahl(t, 'fehler')} Fehler</span
+							<span class={zahl(t, 'fehler') ? 'text-rot' : ''}>{zahl(t, 'fehler')} Fehler</span
 							></span
 						>
 					</summary>
-					<table class="mt-2 w-full">
-						<tbody>
-							{#each t.eintraege as e (e.zeile)}
-								<tr class="border-t border-stone-100 align-top">
-									<td class="w-24 py-1"
-										><span class="rounded-full px-2 py-0.5 text-xs {marke[e.aktion]}"
-											>{e.aktion}</span
-										></td
-									>
-									<td class="w-14 py-1 text-xs text-stone-500">Z. {e.zeile}</td>
-									<td class="py-1">{e.text}</td>
-									<td class="py-1 text-xs">
-										{#each e.belege as b (b)}<span class="block text-stone-500">📎 {b}</span>{/each}
-										{#each e.fehler as f (f)}<span class="block text-red-700">{f}</span>{/each}
-										{#each e.hinweise as h (h)}<span class="block text-amber-800">{h}</span>{/each}
-									</td>
-								</tr>
-							{/each}
-						</tbody>
-					</table>
+					<div class="mt-2 overflow-x-auto">
+						<table class="kontotabelle">
+							<tbody>
+								{#each t.eintraege as e (e.zeile)}
+									{@const [text, stand] = marke[e.aktion]}
+									<tr class="border-t border-linie align-top">
+										<td class="w-32 py-1"><Status {text} status={stand} /></td>
+										<td class="w-14 py-1 text-klein text-leise">Z. {e.zeile}</td>
+										<td class="py-1">{e.text}</td>
+										<td class="py-1 text-klein">
+											{#each e.belege as b (b)}<span class="block text-leise">📎 {b}</span>{/each}
+											{#each e.fehler as f (f)}<span class="block text-rot">{f}</span>{/each}
+											{#each e.hinweise as h (h)}<span class="block text-klaeren">{h}</span>{/each}
+										</td>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					</div>
 				</details>
 			{/each}
 			{#if vorschau.ungenutzt.length}
-				<p class="text-amber-800">
+				<p class="text-klaeren">
 					Nicht zugeordnete Dateien ({vorschau.ungenutzt.length}): {vorschau.ungenutzt.join(', ')}
 				</p>
 			{/if}
@@ -160,12 +161,10 @@
 				}}
 			>
 				<input type="hidden" name="sitzung" value={vorschau.sitzung} />
-				<button
-					disabled={!vorschau.ok || neuGesamt === 0 || laeuft}
-					class="rounded-full bg-teal-700 px-5 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-50"
+				<button disabled={!vorschau.ok || neuGesamt === 0 || laeuft} class="knopf-primaer"
 					>{laeuft ? 'Importiere …' : `${neuGesamt} Einträge übernehmen`}</button
 				>
-				{#if !vorschau.ok}<span class="ml-3 text-red-700"
+				{#if !vorschau.ok}<span class="ml-3 text-rot"
 						>Bitte erst die Fehler in den Dateien beheben.</span
 					>{/if}
 			</form>

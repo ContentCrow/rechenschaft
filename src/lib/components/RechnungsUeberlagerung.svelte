@@ -37,8 +37,8 @@
 		width: 210mm;
 		height: 297mm;
 		break-after: page;
-		color: #272d30;
-		font-family: 'Open Sans', 'Segoe UI', sans-serif;
+		color: var(--color-stone-800);
+		font-family: var(--font-sans);
 		font-size: 10.5pt;
 		line-height: 1.28;
 	}

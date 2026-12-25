@@ -1,22 +1,27 @@
 <script lang="ts">
+	import type { Status as Aussehen } from '#lib/domain/status.js';
+	import Status from './Status.svelte';
+
+	/** Ältere Rechnungen aus rechenschaft */
 	let {
 		status,
 		ueberfaellig = false,
 		typ = 'rechnung'
 	}: { status: string; ueberfaellig?: boolean; typ?: string } = $props();
-	const stil: Record<string, [string, string]> = {
-		entwurf: ['Entwurf', 'bg-stone-100 text-stone-700'],
-		offen: ['Offen', 'bg-sky-100 text-sky-800'],
-		ueberfaellig: ['Überfällig', 'bg-amber-100 text-amber-900'],
-		bezahlt: ['Bezahlt', 'bg-teal-100 text-teal-800'],
-		storniert: ['Storniert', 'bg-stone-200 text-stone-600 line-through decoration-1'],
-		storno: ['Stornorechnung', 'bg-rose-50 text-rose-800']
+	const STIL: Record<string, [string, Aussehen]> = {
+		entwurf: ['Entwurf', ['ruht', 'stift']],
+		offen: ['Offen', ['laeuft', 'ring']],
+		ueberfaellig: ['Überfällig', ['rot', 'uhr']],
+		bezahlt: ['Bezahlt', ['ruht', 'haken']],
+		storniert: ['Storniert', ['ruht', 'durchgestrichen']],
+		storno: ['Stornorechnung', ['ruht', 'durchgestrichen']]
 	};
-	const [text, klasse] = $derived(
-		stil[typ === 'storno' ? 'storno' : ueberfaellig ? 'ueberfaellig' : status] ?? [status, '']
+	const stil = $derived(
+		STIL[typ === 'storno' ? 'storno' : ueberfaellig ? 'ueberfaellig' : status] ?? [
+			status,
+			['ruht', 'ring']
+		]
 	);
 </script>
 
-<span class="inline-block rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap {klasse}"
-	>{text}</span
->
+<Status text={stil[0]} status={stil[1]} />

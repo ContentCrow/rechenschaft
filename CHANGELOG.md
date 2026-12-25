@@ -2,6 +2,20 @@
 
 Versionen nach dem Muster `HAUPT.NEBEN.FEHLER`, Vorabversionen mit `-alpha.N` bzw. `-beta.N`.
 
+## Unveröffentlicht
+
+**Oberfläche**
+
+- Neue Gestaltung mit einheitlichen Farben, Schriften und Knöpfen, hell und dunkel, auch für
+  Einrichtung, App-Sperre und das Fenster beim Beenden
+- Die Übersicht beginnt mit „Zu erledigen“: überfällige Rechnungen, Datensicherung, fällige To-dos,
+  abgelaufene Angebote. Offene Beträge, Kleinunternehmergrenze und Sicherungsstand stehen daneben
+- Menü nach Verkauf, Organisation und Finanzen geordnet; „Fehler melden“ und „Funktion vorschlagen“ liegen
+  zusammen unter „Rückmeldung“
+- Rechnungen zeigen Betrag, Zahlungen und Verlauf neben dem Dokument
+- Zustände erkennst du an Farbe, Symbol und Wort
+- Sind To-dos ausgeschaltet, erscheinen sie auch in den Notizen nicht mehr. Verknüpfungen bleiben erhalten
+
 ## 0.1.0-alpha.4 – SFTP, Erstattungen, Sicherheit
 
 **Datensicherung**

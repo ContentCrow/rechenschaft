@@ -12,7 +12,7 @@ verschlüsselt bei dir und lassen sich jederzeit vollständig exportieren.
 > zieht gerade auf den Desktop um. Bis zur Version 1.0 können sich Bedienung und Datenmodell noch
 > ändern; Datenbank-Migrationen laufen beim Start automatisch. Testpakete für Windows, macOS (ab 13, für
 > Intel-Macs auch 12) und Linux liegen unter [Releases](https://github.com/ContentCrow/rechenschaft/releases). Sie sind noch nicht
-> signiert. Bitte mit Beispieldaten ausprobieren; die öffentliche Beta ist für Frühjahr 2027 geplant.
+> signiert. Bitte mit Beispieldaten ausprobieren und bis zur ersten stabilen Version noch nicht produktiv einsetzen.
 
 ## Funktionen
 
@@ -88,7 +88,7 @@ npm run dev          # im Browser: http://localhost:5173 (ohne Verschlüsselung,
 
 > **Nur zum Entwickeln:** Der Browser-Start hat keine Anmeldung und keine Verschlüsselung. Nicht im
 > Netz freigeben (`--host`) und nie mit echten Geschäftsdaten oder dem Profil der installierten App
-> verwenden. Für die Arbeit mit echten Daten ist die Desktop-App da.
+> verwenden. Echte Daten gehören nur in die Desktop-App.
 
 Desktop-App aus dem Quelltext:
 

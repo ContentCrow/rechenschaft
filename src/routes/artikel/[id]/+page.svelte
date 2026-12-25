@@ -29,16 +29,13 @@
 			action={aktion('loeschen')}
 			use:enhance={mitBestaetigung('Artikel endgültig löschen?')}
 		>
-			<button
-				class="rounded-full border border-red-300 px-4 py-2 text-sm text-red-700 hover:bg-red-50"
-				>Löschen</button
-			>
+			<button class="knopf-gefahr">Löschen</button>
 		</form>
 	{/snippet}
 </Kopfzeile>
-<main class="space-y-4 p-3 md:p-6">
+<main class="space-y-4 p-3 md:px-6 md:py-4">
 	{#if form && 'loeschFehler' in form}<p
-			class="mx-auto max-w-3xl rounded bg-red-50 p-3 text-sm text-red-700"
+			class="mx-auto max-w-3xl rounded bg-rot-hell p-3 text-sm text-rot"
 		>
 			{form.loeschFehler}
 		</p>{/if}

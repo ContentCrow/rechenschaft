@@ -28,7 +28,6 @@
 	});
 	const meldung = (bereich: string) =>
 		form && 'bereich' in form && form.bereich === bereich ? form : null;
-	const negativ = (c: number) => (c < 0 ? 'text-red-700' : '');
 
 	// Cash-Flow-Rechnung nur auf Wunsch (Einstellung je Browser); im Druck nie
 	const cfStart = EUER_ZEILEN.findIndex((z) => z.art === 'kopf' && z.text === 'Cash-Flow-Rechnung');
@@ -68,9 +67,9 @@
 
 <Kopfzeile titel="EÜR {b.jahr}">
 	{#snippet aktionen()}
-		<label class="flex items-center gap-2 text-sm text-stone-600 print:hidden"
+		<label class="flex items-center gap-2 text-sm text-leise print:hidden"
 			><span class="max-md:sr-only">Berichtsjahr</span><select
-				class="rounded-md border-stone-300 text-sm"
+				class="feld w-auto pr-9"
 				value={b.jahr}
 				onchange={(ev) => goto(resolve(`euer?jahr=${ev.currentTarget.value}`))}
 			>
@@ -81,7 +80,7 @@
 			><Icon name="drucken" klasse="size-4" />Drucken</button
 		>
 		<div class="print:hidden">
-			<Menue>
+			<Menue klasse="knopf-primaer">
 				{#snippet knopf()}Exportieren{/snippet}
 				<a href={resolve(`euer/steuerberatung?jahr=${b.jahr}`)} class="menue-eintrag"
 					>Für die Steuerberatung …<span class="block text-hinweis"
@@ -107,34 +106,32 @@
 {#snippet euerZeile(z: (typeof EUER_ZEILEN)[number], nichtDrucken = false)}
 	{#if z.art === 'kopf'}
 		<tr class={nichtDrucken ? 'print:hidden' : ''}
-			><td
-				colspan="3"
-				class="pt-6 pb-2 text-base font-semibold tracking-wide text-teal-800 uppercase first:pt-0"
-				>{z.text}</td
-			></tr
+			><td colspan="3" class="pt-4 pb-2 ueberschrift-teil">{z.text}</td></tr
 		>
 	{:else if z.feld}
 		{@const wert = anzeigeWert(z.feld, e[z.feld])}
 		<tr
 			class="{z.art === 'posten'
-				? 'border-t border-stone-100'
+				? 'border-t border-linie'
 				: z.art === 'summe'
-					? 'border-t border-stone-300 font-medium'
+					? 'border-t border-linie-stark font-semibold'
 					: 'border-t-2 border-stone-800 text-base font-semibold'} {nichtDrucken
 				? 'print:hidden'
 				: ''}"
 		>
 			<td class="py-1.5 {z.art === 'posten' ? 'pl-2 md:pl-4' : ''}">
 				{z.text}{#if z.erklaerung}<span
-						class="ml-2 text-xs font-normal text-stone-500 max-md:ml-0 max-md:block"
+						class="ml-2 text-klein font-normal text-leise max-md:ml-0 max-md:block"
 						>{z.erklaerung}</span
 					>{/if}
 			</td>
-			<td class="py-1.5 pl-2 text-right whitespace-nowrap tabular-nums {negativ(wert)}"
-				>{formatEuro(wert)}</td
+			<td class="py-1.5 pl-2 text-right whitespace-nowrap tabular-nums"
+				><span class:endsumme={z.art === 'ergebnis'}>{formatEuro(wert)}</span></td
 			>
-			{#if b.fremd}<td class="py-1.5 pl-3 text-right tabular-nums md:pl-6 {negativ(wert)}"
-					>{formatWaehrung(anzeigeWert(z.feld, b.fremd[z.feld as string]), b.waehrung)}</td
+			{#if b.fremd}<td class="py-1.5 pl-3 text-right tabular-nums md:pl-6"
+					><span class:endsumme={z.art === 'ergebnis'}
+						>{formatWaehrung(anzeigeWert(z.feld, b.fremd[z.feld as string]), b.waehrung)}</span
+					></td
 				>{/if}
 		</tr>
 	{/if}
@@ -149,40 +146,41 @@
 	betrag: number
 )}
 	<!-- mobil zweizeilig (Text + Betrag, darunter Datum · Nr.), ab md als Spalten -->
-	<li class="flex items-baseline gap-3 border-t border-stone-100 py-1.5">
+	<li class="flex items-baseline gap-3 border-t border-linie py-1.5">
 		<a
 			{href}
 			class="min-w-0 flex-1 hover:underline md:grid md:grid-cols-[6.5rem_4rem_1fr] md:gap-3"
 		>
 			<span class="block truncate md:order-3"
-				>{text}{#if zusatz}<span class="ml-2 text-stone-500">{zusatz}</span>{/if}</span
+				>{text}{#if zusatz}<span class="ml-2 text-leise">{zusatz}</span>{/if}</span
 			>
-			<span class="block text-xs text-stone-500 tabular-nums md:hidden"
+			<span class="block text-klein text-leise tabular-nums md:hidden"
 				>{datum}{nr ? ` · Nr. ${nr}` : ''}</span
 			>
 			<span class="hidden tabular-nums md:order-1 md:block">{datum}</span>
 			<span class="hidden tabular-nums md:order-2 md:block">{nr}</span>
 		</a>
-		<span class="whitespace-nowrap tabular-nums {negativ(betrag)}">{formatEuro(betrag)}</span>
+		<span class="whitespace-nowrap tabular-nums">{formatEuro(betrag)}</span>
 	</li>
 {/snippet}
 
 {#snippet summe(text: string, betrag: number)}
-	<li class="flex border-t-2 border-stone-300 py-1.5 font-semibold">
-		<span class="flex-1">{text}</span><span class="tabular-nums {negativ(betrag)}"
-			>{formatEuro(betrag)}</span
+	<li class="flex border-t-2 border-linie-stark py-1.5 font-semibold">
+		<span class="flex-1">{text}</span><span class="endsumme tabular-nums">{formatEuro(betrag)}</span
 		>
 	</li>
 {/snippet}
 
 <main class="mx-auto max-w-5xl space-y-6 p-3 md:p-6 print:p-0">
 	{#if b.warnungen.length}
-		<div class="space-y-1 rounded-lg bg-amber-50 p-4 text-sm text-amber-900 print:hidden">
+		<div
+			class="space-y-1 border-l-4 border-klaeren bg-klaeren-hell px-3 py-2 text-sm text-klaeren print:hidden"
+		>
 			{#each b.warnungen as w (w)}<p>⚠ {w}</p>{/each}
 		</div>
 	{/if}
 
-	<section class="rounded-lg bg-white p-3 shadow-sm md:p-6 print:shadow-none">
+	<section class="blatt p-3 md:p-6 print:shadow-none">
 		<div class="mb-2 flex items-center justify-between gap-2 print:hidden">
 			<InfoTipp
 				text={[
@@ -197,10 +195,10 @@
 					.filter(Boolean)
 					.join('\n\n')}
 			/>
-			<label class="flex items-center gap-2 text-sm text-stone-600">
+			<label class="flex items-center gap-2 text-sm text-leise">
 				<input
 					type="checkbox"
-					class="rounded border-stone-300"
+					class="rounded border-linie-stark"
 					checked={cashFlow}
 					onchange={(ev) => cashFlowUmschalten(ev.currentTarget.checked)}
 				/>
@@ -208,12 +206,12 @@
 			</label>
 		</div>
 		<div class="overflow-x-auto">
-			<table class="w-full text-[13px] md:text-sm">
+			<table class="w-full text-klein tabular-nums md:text-sm">
 				<thead>
-					<tr class="text-stone-500">
-						<th class="pb-2 text-left font-medium"></th>
-						<th class="pb-2 text-right font-medium">EUR</th>
-						{#if b.fremd}<th class="pb-2 pl-6 text-right font-medium">{b.waehrung}</th>{/if}
+					<tr class="text-leise">
+						<th class="pb-2 text-left font-semibold"></th>
+						<th class="pb-2 text-right font-semibold">EUR</th>
+						{#if b.fremd}<th class="pb-2 pl-6 text-right font-semibold">{b.waehrung}</th>{/if}
 					</tr>
 				</thead>
 				<tbody>
@@ -225,7 +223,7 @@
 			</table>
 		</div>
 		{#if b.fremd && b.kurs}
-			<p class="mt-3 text-xs text-stone-500">
+			<p class="mt-3 text-klein text-leise">
 				Umrechnung mit Jahresmittelkurs {b.jahr}: 1 EUR = {formatKurs(b.kurs.kursE8)}
 				{b.waehrung}{b.kurs.quelle ? ` (Quelle: ${b.kurs.quelle})` : ''}.
 			</p>
@@ -243,7 +241,7 @@
 		{/key}
 	</div>
 
-	<section class="grid gap-6 rounded-lg bg-white p-4 shadow-sm md:grid-cols-2 md:p-6 print:hidden">
+	<section class="grid gap-6 blatt p-4 md:p-6 lg:grid-cols-2 print:hidden">
 		<form
 			method="POST"
 			action={aktion('waehrung')}
@@ -255,17 +253,17 @@
 				Zusätzliche Währung
 				<InfoTipp text="z. B. CHF für eine Steuererklärung in der Schweiz. Leer lassen = keine." />
 			</h2>
-			<div class="mt-3 flex items-end gap-3">
-				<label class="text-sm font-medium text-stone-700"
+			<div class="mt-3 flex flex-wrap items-end gap-3">
+				<label class="text-sm font-semibold text-stone-700"
 					>Währungscode<input
 						name="waehrung"
 						value={b.waehrung}
 						maxlength="3"
 						placeholder="CHF"
-						class="mt-1 block w-28 rounded-md border-stone-300 uppercase"
+						class="mt-1 block feld w-28"
 					/></label
 				>
-				<button class="knopf-primaer">Speichern</button>
+				<button class="knopf-sekundaer">Währung speichern</button>
 			</div>
 			{#if meldung('waehrung')?.fehler}<Hinweis
 					art="fehler"
@@ -289,24 +287,24 @@
 						bind:value={kursEingabe}
 						inputmode="decimal"
 						placeholder="0,95238254"
-						class="w-36 rounded-md border-stone-300"
+						class="feld w-36"
 					/>
 					<span class="pb-2">{b.waehrung}</span>
 				</div>
-				{#if kehrwert}<p class="mt-1 text-xs text-stone-500">
+				{#if kehrwert}<p class="mt-1 text-klein text-leise">
 						entspricht 1 {b.waehrung} = {kehrwert} EUR
 					</p>{/if}
-				<label class="mt-3 block text-sm font-medium text-stone-700"
-					>Quelle <span class="font-normal text-stone-500">(optional)</span><input
+				<label class="mt-3 feld-label"
+					>Quelle <span class="font-normal text-leise">(optional)</span><input
 						name="quelle"
 						value={b.kurs?.quelle ?? ''}
 						placeholder="z. B. ESTV Jahresmittelkurs"
-						class="mt-1 block w-full rounded-md border-stone-300"
+						class="mt-1 block feld"
 					/></label
 				>
-				<div class="mt-3 flex gap-2">
-					<button class="knopf-primaer">Kurs speichern</button>
-					{#if b.kurs}<button name="loeschen" value="1" class="knopf-sekundaer">Entfernen</button
+				<div class="mt-3 flex flex-wrap gap-2">
+					<button class="knopf-sekundaer">Kurs speichern</button>
+					{#if b.kurs}<button name="loeschen" value="1" class="knopf-gefahr">Kurs entfernen</button
 						>{/if}
 				</div>
 				{#if meldung('kurs')?.fehler}<Hinweis
@@ -317,41 +315,37 @@
 		{/if}
 	</section>
 
-	<details
-		class="group rounded-lg bg-white p-4 shadow-sm md:p-6 print:hidden"
-		bind:open={offen.anlagen}
-	>
+	<details class="group blatt p-4 md:p-6 print:hidden" bind:open={offen.anlagen}>
 		<summary
 			class="flex cursor-pointer list-none flex-wrap items-baseline gap-x-2 ueberschrift-abschnitt"
 		>
-			<span class="text-sm text-stone-400 transition-transform group-open:rotate-90">▸</span>
+			<span class="text-sm text-leise transition-transform group-open:rotate-90">▸</span>
 			Anlagenverzeichnis {b.jahr}
-			<span class="text-sm font-normal text-stone-500">({b.anlagenverzeichnis.length})</span>
-			{#if !offen.anlagen}<span class="ml-auto text-base font-medium text-stone-700 tabular-nums"
+			<span class="text-sm font-normal text-leise">({b.anlagenverzeichnis.length})</span>
+			{#if !offen.anlagen}<span class="ml-auto text-base font-semibold text-stone-700 tabular-nums"
 					>Σ AfA {formatEuro(summen.afa)}</span
 				>{/if}
 		</summary>
 		{#if b.anlagenverzeichnis.length}
 			<div class="mt-3 overflow-x-auto">
-				<table
-					class="w-full text-sm whitespace-nowrap [&_td]:pr-3 [&_td:last-child]:pr-0 [&_th]:pr-3 [&_th:last-child]:pr-0"
-				>
-					<thead class="text-left text-stone-500">
+				<table class="kontotabelle whitespace-nowrap">
+					<thead class="text-left text-leise">
 						<tr>
-							<th class="py-1 font-medium">Bezeichnung</th>
-							<th class="py-1 font-medium">Angeschafft</th>
-							<th class="py-1 font-medium">Methode</th>
-							<th class="py-1 text-right font-medium">AK</th>
-							<th class="py-1 text-right font-medium">Restwert 01.01.</th>
-							<th class="py-1 text-right font-medium">AfA</th>
-							<th class="py-1 text-right font-medium">Restwert 31.12.</th>
+							<th class="py-1 font-semibold">Bezeichnung</th>
+							<th class="py-1 font-semibold">Angeschafft</th>
+							<th class="py-1 font-semibold">Methode</th>
+							<th class="py-1 text-right font-semibold">AK</th>
+							<th class="py-1 text-right font-semibold">Restwert 01.01.</th>
+							<th class="py-1 text-right font-semibold">AfA</th>
+							<th class="py-1 text-right font-semibold">Restwert 31.12.</th>
 						</tr>
 					</thead>
 					<tbody>
 						{#each b.anlagenverzeichnis as a (a.id)}
-							<tr class="border-t border-stone-100">
+							<tr class="border-t border-linie">
 								<td class="py-1"
-									><a href={resolve(`anlagen/${a.id}`)} class="hover:underline">{a.bezeichnung}</a
+									><a href={resolve(`anlagen/${a.id}`)} class="text-teal-800 hover:underline"
+										>{a.bezeichnung}</a
 									></td
 								>
 								<td class="py-1 tabular-nums">{formatDatum(a.anschaffungsdatum)}</td>
@@ -362,33 +356,38 @@
 								<td class="py-1 text-right tabular-nums">{formatEuro(a.restwertEndeCent)}</td>
 							</tr>
 						{/each}
-						<tr class="border-t-2 border-stone-300 font-semibold">
+					</tbody><tfoot
+						><tr>
 							<td class="py-1" colspan="3">Summe</td>
-							<td class="py-1 text-right tabular-nums">{formatEuro(summen.ak)}</td>
-							<td class="py-1 text-right tabular-nums">{formatEuro(summen.anfang)}</td>
-							<td class="py-1 text-right tabular-nums">{formatEuro(summen.afa)}</td>
-							<td class="py-1 text-right tabular-nums">{formatEuro(summen.ende)}</td>
-						</tr>
-					</tbody>
+							<td class="py-1 text-right tabular-nums"
+								><span class="endsumme">{formatEuro(summen.ak)}</span></td
+							>
+							<td class="py-1 text-right tabular-nums"
+								><span class="endsumme">{formatEuro(summen.anfang)}</span></td
+							>
+							<td class="py-1 text-right tabular-nums"
+								><span class="endsumme">{formatEuro(summen.afa)}</span></td
+							>
+							<td class="py-1 text-right tabular-nums"
+								><span class="endsumme">{formatEuro(summen.ende)}</span></td
+							>
+						</tr></tfoot
+					>
 				</table>
-			</div>
-		{:else}
-			<p class="mt-2 text-sm text-stone-500">Keine Anlagen mit Abschreibung in diesem Jahr.</p>
+			</div>{:else}
+			<p class="mt-2 text-sm text-leise">Keine Anlagen mit Abschreibung in diesem Jahr.</p>
 		{/if}
 	</details>
 
-	<details
-		class="group rounded-lg bg-white p-4 shadow-sm md:p-6 print:hidden"
-		bind:open={offen.einnahmen}
-	>
+	<details class="group blatt p-4 md:p-6 print:hidden" bind:open={offen.einnahmen}>
 		<summary
 			class="flex cursor-pointer list-none flex-wrap items-baseline gap-x-2 ueberschrift-abschnitt"
 		>
-			<span class="text-sm text-stone-400 transition-transform group-open:rotate-90">▸</span>
+			<span class="text-sm text-leise transition-transform group-open:rotate-90">▸</span>
 			Einnahmen
-			<span class="text-sm font-normal text-stone-500">({b.einnahmen.length} Zahlungseingänge)</span
-			>
-			{#if !offen.einnahmen}<span class="ml-auto text-base font-medium text-stone-700 tabular-nums"
+			<span class="text-sm font-normal text-leise">({b.einnahmen.length} Zahlungseingänge)</span>
+			{#if !offen.einnahmen}<span
+					class="ml-auto text-base font-semibold text-stone-700 tabular-nums"
 					>Σ {formatEuro(summen.einnahmen)}</span
 				>{/if}
 		</summary>
@@ -407,16 +406,13 @@
 		</ul>
 	</details>
 
-	<details
-		class="group rounded-lg bg-white p-4 shadow-sm md:p-6 print:hidden"
-		bind:open={offen.ausgaben}
-	>
+	<details class="group blatt p-4 md:p-6 print:hidden" bind:open={offen.ausgaben}>
 		<summary
 			class="flex cursor-pointer list-none flex-wrap items-baseline gap-x-2 ueberschrift-abschnitt"
 		>
-			<span class="text-sm text-stone-400 transition-transform group-open:rotate-90">▸</span>
-			Ausgaben <span class="text-sm font-normal text-stone-500">({b.ausgaben.length} bezahlt)</span>
-			{#if !offen.ausgaben}<span class="ml-auto text-base font-medium text-stone-700 tabular-nums"
+			<span class="text-sm text-leise transition-transform group-open:rotate-90">▸</span>
+			Ausgaben <span class="text-sm font-normal text-leise">({b.ausgaben.length} bezahlt)</span>
+			{#if !offen.ausgaben}<span class="ml-auto text-base font-semibold text-stone-700 tabular-nums"
 					>Σ {formatEuro(summen.ausgaben)}</span
 				>{/if}
 		</summary>
@@ -435,19 +431,16 @@
 		</ul>
 	</details>
 
-	<details
-		class="group rounded-lg bg-white p-4 shadow-sm md:p-6 print:hidden"
-		bind:open={offen.finanzierungen}
-	>
+	<details class="group blatt p-4 md:p-6 print:hidden" bind:open={offen.finanzierungen}>
 		<summary
 			class="flex cursor-pointer list-none flex-wrap items-baseline gap-x-2 ueberschrift-abschnitt"
 		>
-			<span class="text-sm text-stone-400 transition-transform group-open:rotate-90">▸</span>
+			<span class="text-sm text-leise transition-transform group-open:rotate-90">▸</span>
 			Finanzierungen
-			<span class="text-sm font-normal text-stone-500">({b.finanzierungen.length})</span>
+			<span class="text-sm font-normal text-leise">({b.finanzierungen.length})</span>
 			{#if !offen.finanzierungen}<span
-					class="ml-auto text-base font-medium tabular-nums {negativ(summen.finanzierungen) ||
-						'text-stone-700'}">Σ {formatEuro(summen.finanzierungen)}</span
+					class="ml-auto text-base font-semibold text-stone-700 tabular-nums"
+					>Σ {formatEuro(summen.finanzierungen)}</span
 				>{/if}
 		</summary>
 		<ul class="mt-3 text-sm">

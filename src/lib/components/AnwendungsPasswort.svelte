@@ -84,9 +84,9 @@
 </script>
 
 {#if bruecke && status}
-	<section class="rounded-lg bg-white p-4 shadow-sm md:p-6">
+	<section class="blatt p-4 md:p-6">
 		<h2 class="ueberschrift-abschnitt">Anwendungspasswort</h2>
-		<p class="mt-2 text-sm text-stone-600">
+		<p class="mt-2 text-sm text-leise">
 			{#if status.gesetzt}
 				<strong>Aktiv.</strong> Beim Start fragt Rechenschaft nach dem Passwort. Ohne Passwort oder Wiederherstellungscode
 				lassen sich deine Daten nicht öffnen – auch nicht von jemandem mit Zugriff auf dein Benutzerkonto.
@@ -97,16 +97,16 @@
 			{/if}
 		</p>
 		{#if status.pflicht}
-			<p class="mt-2 text-sm text-stone-600">
+			<p class="mt-2 text-sm text-leise">
 				Auf diesem System gibt es keinen Schlüsseldienst, deshalb ist das Passwort Pflicht.
 			</p>
 		{/if}
 
 		{#if code}
-			<div class="mt-4 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
-				<p class="font-medium">Dein Wiederherstellungscode</p>
+			<div class="mt-4 rounded-md border border-klaeren bg-klaeren-hell p-4 text-sm text-klaeren">
+				<p class="font-semibold">Dein Wiederherstellungscode</p>
 				<p
-					class="my-3 rounded border border-dashed border-amber-400 p-3 text-center font-mono text-base tracking-wide select-all"
+					class="my-3 rounded border border-dashed border-klaeren p-3 text-center font-mono text-base wrap-anywhere select-all"
 				>
 					{code}
 				</p>
@@ -116,7 +116,8 @@
 					Er wird nur dieses eine Mal angezeigt.
 				</p>
 				<label class="mt-3 flex items-center gap-2">
-					<input type="checkbox" bind:checked={notiert} /> Ich habe den Code aufgeschrieben.
+					<input type="checkbox" bind:checked={notiert} class="border-linie-stark" /> Ich habe den Code
+					aufgeschrieben.
 				</label>
 				<button
 					type="button"
@@ -128,11 +129,11 @@
 		{:else if modus === 'ansicht'}
 			<div class="mt-4 flex flex-wrap gap-2">
 				{#if status.gesetzt}
-					<button type="button" class="knopf-sekundaer" onclick={() => wechsle('aendern')}
+					<button type="button" class="knopf-primaer" onclick={() => wechsle('aendern')}
 						>Passwort ändern …</button
 					>
 					{#if !status.pflicht}
-						<button type="button" class="knopf-sekundaer" onclick={() => wechsle('entfernen')}
+						<button type="button" class="knopf-gefahr" onclick={() => wechsle('entfernen')}
 							>Passwort entfernen …</button
 						>
 					{/if}
@@ -144,9 +145,9 @@
 			</div>
 			{#if meldung}<Hinweis text={meldung} />{/if}
 			{#if status.gesetzt && sperre}
-				<div class="mt-6 border-t border-stone-200 pt-4">
+				<div class="mt-6 border-t border-linie pt-4">
 					<h3 class="ueberschrift-klein">Sperre nach Leerlauf</h3>
-					<p class="mt-1 text-sm text-stone-600">
+					<p class="mt-1 text-sm text-leise">
 						Blendet Rechenschaft aus, wenn du den Rechner eine Weile nicht benutzt, beim Sperren des
 						Bildschirms und im Ruhezustand. Zum Weiterarbeiten gibst du das Anwendungspasswort ein.
 						Das schützt die geöffnete App vor neugierigen Blicken; die Daten selbst schützt das
@@ -156,7 +157,7 @@
 						<label class="feld-label flex items-center gap-2">
 							Sperren nach
 							<select
-								class="feld w-auto"
+								class="feld w-auto pr-9"
 								value={sperre.minuten}
 								onchange={(e) => setzeSperre(Number(e.currentTarget.value))}
 							>
@@ -212,7 +213,7 @@
 					</label>
 				{/if}
 				{#if modus === 'festlegen'}
-					<p class="text-sm text-stone-600">
+					<p class="text-sm text-leise">
 						Danach bekommst du einen Wiederherstellungscode für den Fall, dass du das Passwort
 						vergisst.
 					</p>
@@ -220,7 +221,7 @@
 				<div class="flex flex-wrap gap-2">
 					<button
 						type="submit"
-						class={modus === 'entfernen' ? 'knopf-gefahr border border-red-300' : 'knopf-primaer'}
+						class={modus === 'entfernen' ? 'knopf bg-gefahr' : 'knopf-primaer'}
 						disabled={laeuft}
 					>
 						{laeuft

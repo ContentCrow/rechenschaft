@@ -31,11 +31,14 @@
 <svelte:head><title>Notizen & Vereinbarungen · Rechenschaft</title></svelte:head>
 <Kopfzeile titel="Notizen & Vereinbarungen" kurz="Notizen" />
 
-<main class="mx-auto max-w-4xl space-y-6 p-3 md:p-6">
-	<div class="flex flex-wrap items-center gap-3 text-sm">
+<main
+	class="mx-auto max-w-4xl space-y-6 p-3 md:p-6 [&_li[id^=notiz-]_form_.knopf-primaer]:knopf-sekundaer"
+>
+	<div class="flex flex-wrap items-center gap-3 blatt p-4 text-sm">
 		<div class="w-full sm:w-80">
 			{#key data.kundeId}
 				<KundenAuswahl
+					klasse="feld pr-9"
 					kunden={data.kunden}
 					wert={data.kundeId}
 					beschriftung="Nach Kunde filtern"
@@ -44,14 +47,13 @@
 			{/key}
 		</div>
 		{#if data.kundeId}
-			<a href={resolve(`kunden/${data.kundeId}`)} class="text-teal-700 hover:underline"
-				>Zum Kunden</a
-			>
-			<a href={resolve(`todos?kunde=${data.kundeId}`)} class="text-teal-700 hover:underline"
-				>To-dos</a
-			>
+			<a href={resolve(`kunden/${data.kundeId}`)} class="knopf-sekundaer">Zum Kunden</a>
+			{#if page.data.module?.todos}<a
+					href={resolve(`todos?kunde=${data.kundeId}`)}
+					class="knopf-sekundaer">To-dos</a
+				>{/if}
 		{:else}
-			<span class="text-stone-500">Kunde wählen, um Vereinbarungen anzulegen oder zu ändern.</span>
+			<span class="text-leise">Kunde wählen, um Vereinbarungen anzulegen oder zu ändern.</span>
 		{/if}
 	</div>
 
@@ -59,23 +61,24 @@
 		<!-- Vereinbarungen ausgeblendet -->
 	{:else if data.kundeId}
 		<VereinbarungenListe
+			primaer={!page.data.module?.notizen}
 			liste={data.vereinbarungen}
 			kontakte={data.kontakte}
 			fehler={vereinbarungFehler}
 			kundeId={data.kundeId}
 		/>
 	{:else}
-		<section class="rounded-lg bg-white p-4 shadow-sm md:p-6">
+		<section class="blatt p-4 md:p-6">
 			<h2 class="ueberschrift-abschnitt">Gültige Vereinbarungen</h2>
 			{#if data.gueltigeVereinbarungen.length}
-				<ul class="mt-3 divide-y divide-stone-100 text-sm">
+				<ul class="mt-3 divide-y divide-linie text-sm">
 					{#each data.gueltigeVereinbarungen as v (v.id)}
 						<li class="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2">
 							<a
 								href={resolve(`notizen?kunde=${v.kundeId}`)}
-								class="font-medium text-teal-700 hover:underline">{v.kundeName}</a
+								class="font-semibold text-teal-700 hover:underline">{v.kundeName}</a
 							>
-							<span class="text-stone-600">
+							<span class="text-leise">
 								{[
 									v.stundensatzCent !== null ? `${formatEuro(v.stundensatzCent)}/Std.` : '',
 									v.empfaengerName ? `Rechnung an ${v.empfaengerName}` : '',
@@ -85,12 +88,12 @@
 									.filter(Boolean)
 									.join(' · ')}
 							</span>
-							<span class="ml-auto text-xs text-stone-500">seit {formatDatum(v.gueltigAb)}</span>
+							<span class="ml-auto text-klein text-leise">seit {formatDatum(v.gueltigAb)}</span>
 						</li>
 					{/each}
 				</ul>
 			{:else}
-				<p class="mt-2 text-sm text-stone-500">Keine gültigen Vereinbarungen.</p>
+				<p class="mt-2 text-sm text-leise">Keine gültigen Vereinbarungen.</p>
 			{/if}
 		</section>
 	{/if}

@@ -1,15 +1,16 @@
 <script lang="ts">
+	import type { Status as Aussehen } from '#lib/domain/status.js';
+	import Status from './Status.svelte';
+
 	let { status }: { status: string } = $props();
-	const STIL: Record<string, [string, string]> = {
-		entwurf: ['Entwurf', 'bg-stone-100 text-stone-700'],
-		offen: ['Offen', 'bg-sky-100 text-sky-800'],
-		abgelaufen: ['Abgelaufen', 'bg-amber-100 text-amber-800'],
-		angenommen: ['Angenommen', 'bg-teal-100 text-teal-800'],
-		abgelehnt: ['Abgelehnt', 'bg-red-100 text-red-800']
+	const STIL: Record<string, [string, Aussehen]> = {
+		entwurf: ['Entwurf', ['ruht', 'stift']],
+		offen: ['Offen', ['laeuft', 'ring']],
+		abgelaufen: ['Abgelaufen', ['klaeren', 'uhr']],
+		angenommen: ['Angenommen', ['ruht', 'haken']],
+		abgelehnt: ['Abgelehnt', ['ruht', 'durchgestrichen']]
 	};
-	const [text, klasse] = $derived(STIL[status] ?? [status, 'bg-stone-100']);
+	const stil = $derived(STIL[status] ?? [status, ['ruht', 'ring']]);
 </script>
 
-<span class="inline-block rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap {klasse}"
-	>{text}</span
->
+<Status text={stil[0]} status={stil[1]} />

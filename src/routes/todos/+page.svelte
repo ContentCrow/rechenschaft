@@ -13,6 +13,8 @@
 	import KundenAuswahl from '#lib/components/KundenAuswahl.svelte';
 	import FarbAuswahl from '#lib/components/FarbAuswahl.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import StatusSchild from '#lib/components/Status.svelte';
+	import type { Status as Aussehen } from '#lib/domain/status.js';
 	import KontingentAnzeige from '#lib/components/KontingentAnzeige.svelte';
 	import { formatDatum, heuteIso } from '#lib/domain/datum.js';
 	import { TODO_FARBEN, farbeVon } from '#lib/domain/todoFarben.js';
@@ -89,6 +91,11 @@
 		in_arbeit: 'erledigt',
 		erledigt: null
 	};
+	const STATUS_BILD: Record<Status, Aussehen> = {
+		offen: ['ruht', 'ring'],
+		in_arbeit: ['laeuft', 'halbkreis'],
+		erledigt: ['ruht', 'haken']
+	};
 	const STATUS_TEXT: Record<Status, string> = {
 		offen: 'offen',
 		in_arbeit: 'in Arbeit',
@@ -124,14 +131,13 @@
 
 	const notizLink = (t: Todo) =>
 		t.kundeId ? resolve(`notizen?kunde=${t.kundeId}#notiz-${t.notizId}`) : resolve('/notizen');
-	const feld = 'h-10 rounded-md border-stone-300 text-sm';
 </script>
 
 <svelte:head><title>To-dos · Rechenschaft</title></svelte:head>
 <Kopfzeile titel="To-dos" />
 
 {#snippet details(t: Todo, status: Status)}
-	<div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+	<div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-klein">
 		{#if t.kundeName && t.kundeId}<a
 				href={resolve(`kunden/${t.kundeId}?tab=todos`)}
 				class="text-teal-700 hover:underline">{t.kundeName}</a
@@ -142,8 +148,8 @@
 			/>{/if}
 		{#if t.faelligAm}<span
 				class="tabular-nums {status !== 'erledigt' && t.faelligAm < heute
-					? 'font-semibold text-red-700'
-					: 'text-stone-500'}">fällig {formatDatum(t.faelligAm)}</span
+					? 'rounded-full bg-rot-hell px-2 py-0.5 font-semibold text-rot'
+					: 'text-leise'}">fällig {formatDatum(t.faelligAm)}</span
 			>{/if}
 		{#if t.notizId && t.notizDatum}<a href={notizLink(t)} class="text-teal-700 hover:underline"
 				>Notiz vom {formatDatum(t.notizDatum)}</a
@@ -154,8 +160,8 @@
 			>
 		{:else if t.vereinbarungId && t.gewerblich && status !== 'erledigt'}
 			<form method="POST" action={aktion('rechnungAusTodo')} use:enhance>
-				<input type="hidden" name="id" value={t.id} /><button class="text-teal-700 hover:underline"
-					>Rechnung erstellen</button
+				<input type="hidden" name="id" value={t.id} /><button
+					class="knopf-sekundaer whitespace-normal">Rechnung erstellen</button
 				>
 			</form>
 		{/if}
@@ -171,28 +177,33 @@
 				await update();
 				if (result.type === 'success') neuFarbe = null;
 			}}
-		class="flex flex-wrap items-center gap-2 rounded-lg bg-white p-4 shadow-sm"
+		class="flex flex-wrap items-center gap-2 blatt p-4"
 	>
 		<input
 			name="titel"
 			required
 			aria-label="Neues To-do"
 			placeholder="Neues To-do"
-			class="{feld} min-w-0 flex-1 basis-64"
+			class="feld min-w-0 flex-1 basis-64"
 		/>
 		<div class="w-full sm:w-56">
 			<KundenAuswahl
+				klasse="feld pr-9"
 				kunden={data.kunden}
 				bind:wert={neuKunde}
 				name="kundeId"
 				leerText="ohne Kunde"
 			/>
 		</div>
-		<input type="date" name="faelligAm" class="{feld} min-w-0" aria-label="Fällig am" />
+		<input type="date" name="faelligAm" class="feld w-auto min-w-0" aria-label="Fällig am" />
 		<!-- zweite Zeile: Farbe und Knopf, damit der Titel Platz hat -->
 		<div class="flex w-full flex-wrap items-center justify-between gap-2">
 			<FarbAuswahl bind:wert={neuFarbe} />
-			<button class="knopf-primaer h-10 px-5">Hinzufügen</button>
+			<button
+				class={bearbeiten !== null && data.ansicht === 'kanban'
+					? 'knopf-sekundaer'
+					: 'knopf-primaer'}>To-do hinzufügen</button
+			>
 		</div>
 		{#if form && 'fehler' in form && form.fehler}<Hinweis
 				art="fehler"
@@ -204,6 +215,7 @@
 		<div class="w-full sm:w-72">
 			{#key data.kundeId}
 				<KundenAuswahl
+					klasse="feld pr-9"
 					kunden={data.kunden}
 					wert={data.kundeId}
 					beschriftung="Nach Kunde filtern"
@@ -211,14 +223,11 @@
 				/>
 			{/key}
 		</div>
-		<nav class="flex gap-1 rounded-full bg-white p-1 shadow-sm" aria-label="Ansicht">
+		<nav class="umschalter" aria-label="Ansicht">
 			{#each [['kanban', 'Kanban', 'kanban'], ['verlauf', 'Verlauf', 'liste']] as [wert, label, icon] (wert)}
 				<a
 					href={mitParam('ansicht', wert === 'kanban' ? null : wert)}
 					data-sveltekit-replacestate
-					class="flex items-center gap-1.5 rounded-full px-3 py-1.5 {data.ansicht === wert
-						? 'bg-teal-700 text-white'
-						: 'text-stone-600 hover:bg-stone-100'}"
 					aria-current={data.ansicht === wert ? 'page' : undefined}
 					><Icon name={icon} klasse="size-4" />{label}</a
 				>
@@ -231,7 +240,7 @@
 	{#if fehler}<Hinweis art="fehler" text={fehler} />{/if}
 
 	{#if data.ansicht === 'verlauf'}
-		<section class="rounded-lg bg-white p-4 shadow-sm md:p-6">
+		<section class="blatt p-4 md:p-6">
 			<div class="flex flex-wrap items-center gap-3">
 				<h2 class="ueberschrift-abschnitt">
 					Verlauf
@@ -243,47 +252,40 @@
 					type="search"
 					bind:value={suche}
 					placeholder="To-dos durchsuchen"
-					class="ml-auto h-9 w-full rounded-md border-stone-300 text-sm sm:w-64"
+					class="ml-auto feld sm:w-64"
 				/>
 			</div>
 			{#each verlauf as m (m.monat)}
-				<h3 class="mt-5 text-xs font-semibold tracking-wide text-stone-500 uppercase">
+				<h3 class="mt-5 text-klein font-semibold text-leise">
 					{m.monat}
 				</h3>
-				<ul class="mt-1 divide-y divide-stone-100">
+				<ul class="mt-1 divide-y divide-linie">
 					{#each m.todos as t (t.id)}
 						{@const f = farbeVon(t)}
-						<li
-							class="flex items-start gap-3 border-l-4 py-2 pl-2 {f
-								? TODO_FARBEN[f].karte
-								: 'border-l-transparent'}"
-						>
-							<span class="w-20 shrink-0 pt-0.5 text-xs text-stone-500 tabular-nums"
+						<li class="flex flex-wrap items-start gap-3 py-2 wrap-anywhere">
+							<span class="w-20 shrink-0 pt-0.5 text-klein text-leise tabular-nums"
 								>{tagVon(
 									t.status === 'erledigt' && t.erledigtAm ? t.erledigtAm : t.erstelltAm
 								)}</span
 							>
 							<div class="min-w-0 flex-1 text-sm">
-								<p class={t.status === 'erledigt' ? 'text-stone-500 line-through' : 'font-medium'}>
-									{t.titel}
+								<p class={t.status === 'erledigt' ? 'text-leise line-through' : 'font-semibold'}>
+									{#if f}<span
+											class="mr-2 inline-block size-2.5 rounded-full {TODO_FARBEN[f].punkt}"
+											title={TODO_FARBEN[f].titel}
+										></span>{/if}{t.titel}
 								</p>
-								{#if t.beschreibung}<p class="text-xs whitespace-pre-line text-stone-500">
+								{#if t.beschreibung}<p class="text-klein whitespace-pre-line text-leise">
 										{t.beschreibung}
 									</p>{/if}
 								{@render details(t, t.status)}
 							</div>
-							<span
-								class="shrink-0 rounded-full px-2 py-0.5 text-xs {t.status === 'erledigt'
-									? 'bg-teal-100 text-teal-800'
-									: t.status === 'in_arbeit'
-										? 'bg-sky-100 text-sky-800'
-										: 'bg-stone-100 text-stone-700'}">{STATUS_TEXT[t.status]}</span
-							>
+							<StatusSchild text={STATUS_TEXT[t.status]} status={STATUS_BILD[t.status]} />
 						</li>
 					{/each}
 				</ul>
 			{:else}
-				<p class="mt-4 text-sm text-stone-500">Keine To-dos.</p>
+				<p class="mt-4 text-sm text-leise">Keine To-dos.</p>
 			{/each}
 		</section>
 	{:else}
@@ -292,7 +294,7 @@
 				<section
 					class="min-h-40 rounded-lg p-3 transition-colors {ueber === status
 						? 'bg-teal-100'
-						: 'bg-stone-200/60'}"
+						: 'bg-stein'}"
 					aria-label={titel}
 					ondragover={(e) => {
 						e.preventDefault();
@@ -301,10 +303,10 @@
 					ondragleave={() => (ueber = null)}
 					ondrop={(e) => ablegen(e, status)}
 				>
-					<h2
-						class="mb-3 flex items-center justify-between px-1 text-sm font-semibold tracking-wide text-stone-600 uppercase"
-					>
-						{titel}<span class="rounded-full bg-white px-2 text-xs">{jeSpalte[status].length}</span>
+					<h2 class="mb-3 flex items-center justify-between px-1 ueberschrift-teil">
+						{titel}<span class="rounded-full bg-flaeche px-2 text-klein"
+							>{jeSpalte[status].length}</span
+						>
 					</h2>
 					<ul class="space-y-2">
 						{#each jeSpalte[status] as t (t.id)}
@@ -314,10 +316,8 @@
 								draggable={bearbeiten !== t.id}
 								ondragstart={() => (gezogen = t.id)}
 								ondragend={() => (gezogen = null)}
-								class="rounded-md border-l-4 p-3 text-sm shadow-sm {f
-									? TODO_FARBEN[f].karte
-									: 'border-l-transparent bg-white'} {gezogen === t.id
-									? 'opacity-40'
+								class="blatt p-3 text-sm wrap-anywhere {gezogen === t.id
+									? 'ring-2 ring-teal-700'
 									: ''} {bearbeiten !== t.id ? 'cursor-grab' : ''}"
 							>
 								{#if bearbeiten === t.id}
@@ -332,20 +332,12 @@
 										class="space-y-2"
 									>
 										<input type="hidden" name="id" value={t.id} />
-										<input
-											name="titel"
-											value={t.titel}
-											required
-											aria-label="Titel"
-											class="w-full rounded-md border-stone-300 text-sm"
-										/>
-										<textarea
-											name="beschreibung"
-											rows="3"
-											aria-label="Beschreibung"
-											class="w-full rounded-md border-stone-300 text-sm">{t.beschreibung}</textarea
+										<input name="titel" value={t.titel} required aria-label="Titel" class="feld" />
+										<textarea name="beschreibung" rows="3" aria-label="Beschreibung" class="feld"
+											>{t.beschreibung}</textarea
 										>
 										<KundenAuswahl
+											klasse="feld pr-9"
 											kunden={data.kunden}
 											wert={t.kundeId}
 											name="kundeId"
@@ -357,50 +349,52 @@
 												name="faelligAm"
 												value={t.faelligAm ?? ''}
 												aria-label="Fällig am"
-												class="rounded-md border-stone-300 text-sm"
+												class="feld"
 											/>
 											<FarbAuswahl wert={t.farbe} />
 										</div>
-										<div class="flex gap-3">
-											<button class="rounded-full bg-teal-700 px-4 py-1.5 text-white"
-												>Speichern</button
-											>
+										<div class="flex flex-wrap gap-2">
+											<button class="knopf-primaer">To-do speichern</button>
 											<button
 												type="button"
-												class="text-stone-600"
+												class="knopf-sekundaer"
 												onclick={() => (bearbeiten = null)}>Abbrechen</button
 											>
 										</div>
 									</form>
 								{:else}
-									<p
-										class="font-medium {status === 'erledigt' ? 'text-stone-400 line-through' : ''}"
-									>
-										{t.titel}
+									<p class="font-semibold {status === 'erledigt' ? 'text-leise line-through' : ''}">
+										{#if f}<span
+												class="mr-2 inline-block size-2.5 rounded-full {TODO_FARBEN[f].punkt}"
+												title={TODO_FARBEN[f].titel}
+											></span>{/if}{t.titel}
 									</p>
-									{#if t.beschreibung}<p class="mt-1 text-xs whitespace-pre-line text-stone-500">
+									{#if t.beschreibung}<p class="mt-1 text-klein whitespace-pre-line text-leise">
 											{t.beschreibung}
 										</p>{/if}
 									{@render details(t, status)}
-									<div
-										class="mt-2 flex items-center gap-1 border-t border-stone-900/5 pt-2 text-xs text-stone-500"
-									>
+									<div class="mt-3 flex flex-wrap items-center gap-1.5 border-t border-linie pt-2">
 										{#if links[status]}<button
 												type="button"
-												class="rounded px-2 py-1 hover:bg-stone-900/5"
-												aria-label="Nach links"
-												onclick={() => verschiebe(t.id, links[status]!)}>←</button
+												class="knopf-sekundaer px-2 py-1 text-klein"
+												aria-label="Verschieben nach {STATUS_TEXT[links[status]!]}"
+												onclick={() => verschiebe(t.id, links[status]!)}
+												>{STATUS_TEXT[links[status]!]}</button
 											>{/if}
 										{#if rechts[status]}<button
 												type="button"
-												class="rounded px-2 py-1 hover:bg-stone-900/5"
-												aria-label="Nach rechts"
-												onclick={() => verschiebe(t.id, rechts[status]!)}>→</button
+												class="knopf-sekundaer px-2 py-1 text-klein"
+												aria-label="Verschieben nach {STATUS_TEXT[rechts[status]!]}"
+												onclick={() => verschiebe(t.id, rechts[status]!)}
+												>{STATUS_TEXT[rechts[status]!]}</button
 											>{/if}
 										<button
 											type="button"
-											class="ml-auto rounded px-2 py-1 hover:bg-stone-900/5"
-											onclick={() => (bearbeiten = t.id)}>Bearbeiten</button
+											class="ml-auto knopf-symbol size-8"
+											aria-label="To-do bearbeiten"
+											title="Bearbeiten"
+											onclick={() => (bearbeiten = t.id)}
+											><Icon name="stift" klasse="size-4" /></button
 										>
 										<form
 											method="POST"
@@ -408,8 +402,7 @@
 											use:enhance={mitBestaetigung('To-do löschen?')}
 										>
 											<input type="hidden" name="id" value={t.id} /><button
-												class="rounded px-2 py-1 hover:bg-stone-900/5 hover:text-red-700"
-												>Löschen</button
+												class="knopf-gefahr px-2 py-1 text-klein">Löschen</button
 											>
 										</form>
 									</div>
@@ -417,7 +410,7 @@
 							</li>
 						{:else}
 							<li
-								class="rounded-md border border-dashed border-stone-300 p-4 text-center text-xs text-stone-400"
+								class="rounded-md border border-dashed border-linie-stark p-4 text-center text-klein text-leise"
 							>
 								hierher ziehen
 							</li>

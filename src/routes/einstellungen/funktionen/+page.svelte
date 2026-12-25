@@ -20,14 +20,14 @@
 	use:enhance={() =>
 		async ({ update }) =>
 			update({ reset: false })}
-	class="mx-auto max-w-3xl rounded-lg bg-white p-4 shadow-sm md:p-6"
+	class="max-w-3xl blatt p-4 md:p-6"
 >
 	<h2 class="ueberschrift-abschnitt">Funktionen ein- und ausblenden</h2>
-	<p class="mt-1 text-sm text-stone-600">
+	<p class="mt-1 text-sm text-leise">
 		Ausgeblendete Funktionen verschwinden aus Menü, Reitern und Übersicht. Vorhandene Daten bleiben
 		erhalten und zählen weiter – Anlagen und Finanzierungen z. B. auch ausgeblendet in der EÜR.
 	</p>
-	<ul class="mt-4 divide-y divide-stone-100">
+	<ul class="mt-4 divide-y divide-linie">
 		{#each module as [m, info] (m)}
 			<li>
 				<label class="flex items-start gap-3 py-3">
@@ -35,18 +35,18 @@
 						type="checkbox"
 						name={m}
 						checked={page.data.module?.[m] ?? true}
-						class="mt-0.5 rounded border-stone-300"
+						class="mt-0.5 rounded border-linie-stark"
 					/>
 					<span class="text-sm">
-						<span class="font-medium">{info.titel}</span>
-						<span class="block text-stone-500">{info.text}</span>
+						<span class="font-semibold">{info.titel}</span>
+						<span class="block text-leise">{info.text}</span>
 					</span>
 				</label>
 			</li>
 		{/each}
 	</ul>
-	<div class="mt-4 flex items-center gap-3">
-		<button class="knopf-primaer">Speichern</button>
+	<div class="mt-4 flex flex-wrap items-center gap-3">
+		<button class="knopf-primaer">Funktionen speichern</button>
 		{#if form && 'gespeichert' in form}<Hinweis />{/if}
 	</div>
 </form>
@@ -57,10 +57,10 @@
 	use:enhance={() =>
 		async ({ update }) =>
 			update({ reset: false })}
-	class="mx-auto mt-6 max-w-3xl rounded-lg bg-white p-4 shadow-sm md:p-6"
+	class="mt-6 max-w-3xl blatt p-4 md:p-6"
 >
 	<h2 class="ueberschrift-abschnitt">Tabellenspalten</h2>
-	<p class="mt-1 text-sm text-stone-600">
+	<p class="mt-1 text-sm text-leise">
 		Welche Spalten die Tabellen am Computer zeigen. Nummer bzw. Name sind immer sichtbar; die
 		Kachelansicht auf dem Handy bleibt unverändert.
 	</p>
@@ -74,15 +74,15 @@
 							type="checkbox"
 							name="{t}.{sp.key}"
 							checked={!(page.data.ausgeblendeteSpalten?.[t] ?? []).includes(sp.key)}
-							class="rounded border-stone-300"
+							class="rounded border-linie-stark"
 						/>{sp.label}</label
 					>
 				{/each}
 			</fieldset>
 		{/each}
 	</div>
-	<div class="mt-4 flex items-center gap-3">
-		<button class="knopf-primaer">Speichern</button>
+	<div class="mt-4 flex flex-wrap items-center gap-3">
+		<button class="knopf-sekundaer">Tabellenspalten speichern</button>
 		{#if form && 'spaltenGespeichert' in form}<Hinweis />{/if}
 	</div>
 </form>

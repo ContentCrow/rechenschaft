@@ -4,6 +4,8 @@
 	import { aktion } from '#lib/aktion.js';
 	import { enhance } from '$app/forms';
 	import Hinweis from '#lib/components/Hinweis.svelte';
+	import Status from '#lib/components/Status.svelte';
+	import type { Status as Aussehen } from '#lib/domain/status.js';
 	import { formatEuro, formatProzent } from '#lib/domain/geld.js';
 	import { formatDatum } from '#lib/domain/datum.js';
 	import { FINANZIERUNGSARTEN, vorzeichenBetrag } from '#lib/domain/euer.js';
@@ -57,15 +59,15 @@
 			laeuft = false;
 		};
 
-	const marke: Record<string, [string, string]> = {
-		neu: ['Neu', 'bg-teal-100 text-teal-800'],
-		'belege-nachreichen': ['Beleg ergänzen', 'bg-sky-100 text-sky-800'],
-		vorhanden: ['Vorhanden', 'bg-stone-100 text-stone-600'],
-		fehler: ['Fehler', 'bg-red-100 text-red-800'],
-		aktualisieren: ['Datum übernehmen', 'bg-teal-100 text-teal-800'],
-		'zahlung-neu': ['Zahlung erfassen', 'bg-teal-100 text-teal-800'],
-		unveraendert: ['Passt', 'bg-stone-100 text-stone-600'],
-		uebersprungen: ['Übersprungen', 'bg-stone-100 text-stone-600']
+	const marke: Record<string, [string, Aussehen]> = {
+		neu: ['Neu', ['laeuft', 'plus']],
+		'belege-nachreichen': ['Beleg ergänzen', ['laeuft', 'kette']],
+		vorhanden: ['Vorhanden', ['ruht', 'haken']],
+		fehler: ['Fehler', ['rot', 'dreieck']],
+		aktualisieren: ['Datum übernehmen', ['laeuft', 'stift']],
+		'zahlung-neu': ['Zahlung erfassen', ['laeuft', 'geld']],
+		unveraendert: ['Passt', ['ruht', 'haken']],
+		uebersprungen: ['Übersprungen', ['ruht', 'durchgestrichen']]
 	};
 	const zaehle = <T extends { aktion: string }>(l: T[], ...a: string[]) =>
 		l.filter((e) => a.includes(e.aktion)).length;
@@ -78,9 +80,9 @@
 	);
 </script>
 
-<section class="rounded-lg bg-white p-6 shadow-sm">
+<section class="blatt p-4 md:p-6">
 	<h2 class="ueberschrift-abschnitt">Ausgaben & Finanzierungen aus der EÜR-Tabelle importieren</h2>
-	<ol class="mt-2 list-inside list-decimal space-y-1 text-sm text-stone-600">
+	<ol class="mt-2 list-inside list-decimal space-y-1 text-sm text-leise">
 		<li>
 			Die <b>EÜR-Tabelle (.xlsx)</b> auswählen. Erkannt werden die Blätter <b>Ausgaben</b>,
 			<b>Finanzierung</b> und <b>Einnahmen</b> an ihren Spaltenköpfen. Eine einfache Liste mit Kopfzeile
@@ -93,7 +95,7 @@
 		</li>
 		<li>Alles zusammen auswählen und hochladen. Gespeichert wird erst nach der Vorschau.</li>
 	</ol>
-	<p class="mt-2 text-xs text-stone-500">
+	<p class="mt-2 text-klein text-leise">
 		Aus dem Blatt „Einnahmen“ werden nur Zahlungsdaten übernommen: Sie ersetzen das vorläufige Datum
 		aus dem invoiz-Import. Steht der Empfänger in Klammern („Webhosting (Netcup)“), wird er
 		abgetrennt. Bereits importierte Zeilen werden erkannt und nicht doppelt angelegt.
@@ -111,7 +113,7 @@
 			type="button"
 			disabled={laeuft || !dateien?.length}
 			onclick={hochladen}
-			class="rounded-full bg-teal-700 px-5 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-50"
+			class="knopf-sekundaer"
 		>
 			{laeuft
 				? `Lade hoch … ${fortschritt.fertig} / ${fortschritt.gesamt}`
@@ -132,13 +134,13 @@
 </section>
 
 {#if ergebnis}
-	<section class="rounded-lg bg-white p-6 shadow-sm">
-		<p class="text-teal-800">
+	<section class="blatt p-4 md:p-6">
+		<p class="text-stein-text">
 			✓ {ergebnis.ausgaben} Ausgaben, {ergebnis.belege} Belege, {ergebnis.finanzierungen} Finanzierungen
 			importiert · {ergebnis.zahlungsdaten} Zahlungsdaten gesetzt · {ergebnis.zahlungen} Zahlungseingänge
 			erfasst.
 		</p>
-		<p class="mt-2 flex gap-4 text-sm">
+		<p class="mt-2 flex flex-wrap gap-4 text-sm">
 			<a href={resolve('/ausgaben')} class="text-teal-700 underline">Zu den Ausgaben</a>
 			<a href={resolve('/finanzierungen')} class="text-teal-700 underline">Zu den Finanzierungen</a>
 			<a href={resolve('/euer')} class="text-teal-700 underline">Zur EÜR</a>
@@ -147,9 +149,9 @@
 {/if}
 
 {#if vorschau}
-	<section class="rounded-lg bg-white shadow-sm">
-		<div class="flex flex-wrap items-start justify-between gap-4 border-b border-stone-200 p-6">
-			<div class="text-sm text-stone-600">
+	<section class="blatt">
+		<div class="flex flex-wrap items-start justify-between gap-4 border-b border-linie p-4 md:p-6">
+			<div class="text-sm text-leise">
 				<h2 class="ueberschrift-abschnitt text-stone-900">Vorschau EÜR-Import</h2>
 				<p class="mt-1">
 					Tabelle: {vorschau.tabelle ?? '–'} · {vorschau.anzahlBelege} Belegdateien · Blätter:
@@ -157,9 +159,9 @@
 						.filter(Boolean)
 						.join(', ') || '–'}
 				</p>
-				{#each vorschau.allgemein as a (a)}<p class="mt-1 text-amber-800">{a}</p>{/each}
+				{#each vorschau.allgemein as a (a)}<p class="mt-1 text-klaeren">{a}</p>{/each}
 				{#if vorschau.ungenutzt.length}
-					<details class="mt-2 text-amber-800">
+					<details class="mt-2 text-klaeren">
 						<summary class="cursor-pointer"
 							>{vorschau.ungenutzt.length} Belegdateien nicht zugeordnet</summary
 						>
@@ -178,10 +180,7 @@
 				}}
 			>
 				<input type="hidden" name="sitzung" value={vorschau.sitzung} />
-				<button
-					disabled={importierbar === 0 || laeuft}
-					class="rounded-full bg-teal-700 px-5 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-50"
-				>
+				<button disabled={importierbar === 0 || laeuft} class="knopf-primaer">
 					{laeuft ? 'Importiere …' : `${importierbar} Änderungen übernehmen`}
 				</button>
 			</form>
@@ -189,62 +188,58 @@
 
 		{#if vorschau.ausgaben.length}
 			<h3 class="px-6 pt-4 text-lg font-semibold">
-				Ausgaben <span class="text-sm font-normal text-stone-500"
+				Ausgaben <span class="text-sm font-normal text-leise"
 					>{zaehle(vorschau.ausgaben, 'neu')} neu · {zaehle(
 						vorschau.ausgaben,
 						'belege-nachreichen'
 					)} Belege ergänzen · {zaehle(vorschau.ausgaben, 'vorhanden')} vorhanden ·
-					<span class="text-red-700">{zaehle(vorschau.ausgaben, 'fehler')} Fehler</span></span
+					<span class="text-rot">{zaehle(vorschau.ausgaben, 'fehler')} Fehler</span></span
 				>
 			</h3>
 			<div class="overflow-x-auto">
-				<table class="w-full text-left text-sm">
-					<thead class="border-b border-stone-200 text-stone-500">
+				<table class="kontotabelle">
+					<thead>
 						<tr>
-							<th class="px-4 py-2 font-medium">Aktion</th>
-							<th class="px-4 py-2 font-medium">Nr.</th>
-							<th class="px-4 py-2 font-medium">Empfänger / Beschreibung</th>
-							<th class="px-4 py-2 font-medium whitespace-nowrap">Beleg</th>
-							<th class="px-4 py-2 font-medium whitespace-nowrap">Bezahlt</th>
-							<th class="px-4 py-2 text-right font-medium">Brutto</th>
-							<th class="px-4 py-2 font-medium">USt</th>
-							<th class="px-4 py-2 font-medium">Dateien</th>
-							<th class="px-4 py-2 font-medium">Hinweise</th>
+							<th>Aktion</th>
+							<th>Nr.</th>
+							<th>Empfänger / Beschreibung</th>
+							<th>Beleg</th>
+							<th>Bezahlt</th>
+							<th class="text-right">Brutto</th>
+							<th>USt</th>
+							<th>Dateien</th>
+							<th>Hinweise</th>
 						</tr>
 					</thead>
 					<tbody>
 						{#each vorschau.ausgaben as e (e.zeile.zeile)}
 							{@const [t, k] = marke[e.aktion]}
-							<tr class="border-b border-stone-100 align-top last:border-0">
-								<td class="px-4 py-2"
-									><span class="rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap {k}"
-										>{t}</span
+							<tr class="align-top">
+								<td class="py-1.5"><Status text={t} status={k} /></td>
+								<td class="py-1.5 tabular-nums">{e.nummer}</td>
+								<td class="py-1.5"
+									><span class="font-semibold">{e.zeile.empfaenger || '–'}</span><span
+										class="block text-klein text-leise">{e.zeile.beschreibung}</span
 									></td
 								>
-								<td class="px-4 py-2 tabular-nums">{e.nummer}</td>
-								<td class="px-4 py-2"
-									><span class="font-medium">{e.zeile.empfaenger || '–'}</span><span
-										class="block text-xs text-stone-500">{e.zeile.beschreibung}</span
-									></td
-								>
-								<td class="px-4 py-2 whitespace-nowrap tabular-nums"
+								<td class="py-1.5 whitespace-nowrap tabular-nums"
 									>{formatDatum(e.zeile.belegdatum)}</td
 								>
-								<td class="px-4 py-2 whitespace-nowrap tabular-nums"
+								<td class="py-1.5 whitespace-nowrap tabular-nums"
 									>{e.zeile.zahlungsdatum ? formatDatum(e.zeile.zahlungsdatum) : 'offen'}</td
 								>
-								<td class="px-4 py-2 text-right whitespace-nowrap tabular-nums"
+								<td class="py-1.5 text-right whitespace-nowrap tabular-nums"
 									>{formatEuro(e.zeile.bruttoCent)}</td
 								>
-								<td class="px-4 py-2 whitespace-nowrap"
+								<td class="py-1.5 whitespace-nowrap"
 									>{formatProzent(e.zeile.steuersatzHundertstel)}</td
 								>
-								<td class="px-4 py-2 text-xs"
+								<td class="py-1.5 text-klein"
 									>{#each e.belege as b (b)}<span class="block">📎 {b}</span>{/each}</td
 								>
-								<td class="px-4 py-2 text-xs">
-									{#each e.zeile.fehler as f (f)}<p class="text-red-700">{f}</p>{/each}
-									{#each e.zeile.hinweise as h (h)}<p class="text-amber-800">{h}</p>{/each}
+								<td class="py-1.5 text-klein">
+									{#each e.zeile.fehler as f (f)}<p class="text-rot">{f}</p>{/each}
+									{#each e.zeile.hinweise as h (h)}<p class="text-klaeren">{h}</p>{/each}
 								</td>
 							</tr>
 						{/each}
@@ -255,44 +250,34 @@
 
 		{#if vorschau.finanzierungen.length}
 			<h3 class="px-6 pt-6 text-lg font-semibold">
-				Finanzierungen <span class="text-sm font-normal text-stone-500"
+				Finanzierungen <span class="text-sm font-normal text-leise"
 					>{zaehle(vorschau.finanzierungen, 'neu')} neu · {zaehle(
 						vorschau.finanzierungen,
 						'vorhanden'
 					)}
 					vorhanden ·
-					<span class="text-red-700">{zaehle(vorschau.finanzierungen, 'fehler')} Fehler</span></span
+					<span class="text-rot">{zaehle(vorschau.finanzierungen, 'fehler')} Fehler</span></span
 				>
 			</h3>
 			<div class="overflow-x-auto">
-				<table class="w-full text-left text-sm">
+				<table class="kontotabelle">
 					<tbody>
 						{#each vorschau.finanzierungen as e (e.zeile.zeile)}
 							{@const [t, k] = marke[e.aktion]}
 							{@const b = e.zeile.art ? vorzeichenBetrag(e.zeile.art, e.zeile.betragCent) : 0}
-							<tr class="border-b border-stone-100 align-top last:border-0">
-								<td class="w-32 px-4 py-2"
-									><span class="rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap {k}"
-										>{t}</span
-									></td
-								>
-								<td class="px-4 py-2 whitespace-nowrap tabular-nums"
-									>{formatDatum(e.zeile.datum)}</td
-								>
-								<td class="px-4 py-2"
-									>{e.zeile.art ? FINANZIERUNGSARTEN[e.zeile.art].titel : '?'}</td
-								>
-								<td class="px-4 py-2 text-stone-500"
+							<tr class="align-top">
+								<td class="w-40 py-1.5"><Status text={t} status={k} /></td>
+								<td class="py-1.5 whitespace-nowrap tabular-nums">{formatDatum(e.zeile.datum)}</td>
+								<td class="py-1.5">{e.zeile.art ? FINANZIERUNGSARTEN[e.zeile.art].titel : '?'}</td>
+								<td class="py-1.5 text-leise"
 									>{e.zeile.art && e.zeile.beschreibung === FINANZIERUNGSARTEN[e.zeile.art].titel
 										? ''
 										: e.zeile.beschreibung}</td
 								>
-								<td
-									class="px-4 py-2 text-right whitespace-nowrap tabular-nums {b < 0
-										? 'text-red-700'
-										: 'text-teal-800'}">{b > 0 ? '+' : ''}{formatEuro(b)}</td
+								<td class="py-1.5 text-right whitespace-nowrap tabular-nums"
+									>{b > 0 ? '+' : ''}{formatEuro(b)}</td
 								>
-								<td class="px-4 py-2 text-xs text-red-700">{e.zeile.fehler.join(' · ')}</td>
+								<td class="py-1.5 text-klein text-rot">{e.zeile.fehler.join(' · ')}</td>
 							</tr>
 						{/each}
 					</tbody>
@@ -306,7 +291,7 @@
 				open={zaehle(vorschau.einnahmen, 'aktualisieren', 'zahlung-neu') > 0}
 			>
 				<summary class="cursor-pointer text-lg font-semibold">
-					Zahlungsdaten der Einnahmen <span class="text-sm font-normal text-stone-500"
+					Zahlungsdaten der Einnahmen <span class="text-sm font-normal text-leise"
 						>{zaehle(vorschau.einnahmen, 'aktualisieren')} Datum übernehmen · {zaehle(
 							vorschau.einnahmen,
 							'zahlung-neu'
@@ -318,25 +303,28 @@
 						übersprungen</span
 					>
 				</summary>
-				<table class="mt-3 w-full text-left text-sm">
-					<tbody>
-						{#each vorschau.einnahmen as e (e.zeile.zeile)}
-							{@const [t, k] = marke[e.aktion]}
-							<tr class="border-b border-stone-100 last:border-0">
-								<td class="w-36 py-1.5 pr-4"
-									><span class="rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap {k}"
-										>{t}</span
-									></td
-								>
-								<td class="py-1.5 pr-4 tabular-nums">{e.zeile.nummerRoh}</td>
-								<td class="py-1.5 pr-4 tabular-nums"
-									>{e.zeile.zahlungsdatum ? formatDatum(e.zeile.zahlungsdatum) : '–'}</td
-								>
-								<td class="py-1.5 text-xs text-stone-500">{e.grund}</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
+				<div class="mt-3 overflow-x-auto">
+					<table class="kontotabelle">
+						<tbody>
+							{#each vorschau.einnahmen as e (e.zeile.zeile)}
+								{@const [t, k] = marke[e.aktion]}
+								<tr class="border-b border-linie last:border-0">
+									<td class="w-36 py-1.5 pr-4"
+										><span
+											class="rounded-full px-2 py-0.5 text-klein font-semibold whitespace-nowrap {k}"
+											>{t}</span
+										></td
+									>
+									<td class="py-1.5 pr-4 tabular-nums">{e.zeile.nummerRoh}</td>
+									<td class="py-1.5 pr-4 tabular-nums"
+										>{e.zeile.zahlungsdatum ? formatDatum(e.zeile.zahlungsdatum) : '–'}</td
+									>
+									<td class="py-1.5 text-klein text-leise">{e.grund}</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
 			</details>
 		{/if}
 	</section>

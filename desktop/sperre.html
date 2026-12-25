@@ -8,32 +8,38 @@
 		/>
 		<title>Rechenschaft</title>
 		<style>
-			/* Farben wie in der App (stone/teal/red), Hell und Dunkel nach Systemeinstellung */
+			/* Eigenständiges Fenster ohne App-Stylesheet. Werte aus theme.css. */
 			:root {
 				color-scheme: light dark;
-				--seite: #fafaf9;
+				--seite: #f5f4f1;
 				--karte: #ffffff;
 				--text: #1c1917;
-				--leise: #57534e;
-				--rand: #d6d3d1;
-				--akzent: #0f766e;
-				--akzent-text: #ffffff;
-				--fehler: #b91c1c;
-				--hinweis: #fffbeb;
-				--hinweis-rand: #fcd34d;
+				--leise: #645e57;
+				--rand: #e4e0db;
+				--linie-stark: #898279;
+				--akzent: #00756e;
+				--akzent-aktiv: #005f59;
+				--akzent-text: var(--karte);
+				--fehler: #a32a25;
+				--klaeren: #794900;
+				--klaeren-hell: #fff1d2;
+				--rund: 999px;
+				--radius: 7px;
+				--klein: 0.8125rem;
 			}
 			@media (prefers-color-scheme: dark) {
 				:root {
-					--seite: #1c1917;
-					--karte: #292524;
+					--seite: #151412;
+					--karte: #211f1d;
 					--text: #f5f5f4;
-					--leise: #a8a29e;
-					--rand: #44403c;
-					--akzent: #14b8a6;
-					--akzent-text: #042f2e;
-					--fehler: #f87171;
-					--hinweis: #3b2f12;
-					--hinweis-rand: #a16207;
+					--leise: #c2bbb3;
+					--rand: #413d38;
+					--linie-stark: #938b82;
+					--akzent: #72d9cb;
+					--akzent-aktiv: #9cebdd;
+					--fehler: #ffbbb4;
+					--klaeren: #ffd58a;
+					--klaeren-hell: #493719;
 				}
 			}
 			* {
@@ -41,124 +47,153 @@
 			}
 			body {
 				margin: 0;
+				background: var(--seite);
 				min-height: 100vh;
 				display: grid;
 				place-items: center;
-				background: var(--seite);
+				padding: 1rem;
 				color: var(--text);
 				font:
-					15px/1.5 system-ui,
+					0.875rem/1.5 'Open Sans',
+					system-ui,
 					'Segoe UI',
 					sans-serif;
-				padding: 24px;
 			}
-			main {
-				width: 100%;
-				max-width: 380px;
-				background: var(--karte);
-				border: 1px solid var(--rand);
-				border-radius: 12px;
-				padding: 28px;
+			.wortmarke {
+				font-size: 1.25rem;
+				font-weight: 700;
+				letter-spacing: -0.04em;
+				margin-bottom: 1rem;
 			}
 			h1 {
-				font-size: 20px;
-				margin: 0 0 4px;
+				font-size: 1.125rem;
+				line-height: 1.4;
+				font-weight: 600;
+				margin: 0 0 0.5rem;
 			}
 			p {
-				margin: 0 0 16px;
+				margin: 0 0 1rem;
 				color: var(--leise);
-			}
-			label {
-				display: block;
-				font-size: 13px;
-				font-weight: 600;
-				margin: 12px 0 4px;
-			}
-			input {
-				width: 100%;
-				padding: 9px 11px;
-				border: 1px solid var(--rand);
-				border-radius: 8px;
-				background: var(--seite);
-				color: var(--text);
-				font: inherit;
-			}
-			input:focus {
-				outline: 2px solid var(--akzent);
-				outline-offset: 1px;
 			}
 			button {
 				font: inherit;
+				font-weight: 600;
+				line-height: 1.25rem;
+				padding: 7px 15px;
+				border: 1px solid var(--linie-stark);
+				border-radius: var(--rund);
+				background: var(--karte);
+				color: var(--text);
 				cursor: pointer;
 			}
+			button:hover {
+				border-color: var(--akzent);
+				color: var(--akzent-aktiv);
+			}
+			:focus-visible {
+				outline: 3px solid var(--akzent);
+				outline-offset: 2px;
+			}
 			.primaer {
-				width: 100%;
-				margin-top: 18px;
-				padding: 10px;
-				border: 0;
-				border-radius: 999px;
 				background: var(--akzent);
 				color: var(--akzent-text);
+				border-color: transparent;
+				padding-inline: 18px;
+			}
+			.primaer:hover {
+				color: var(--akzent-text);
+				background: var(--akzent-aktiv);
+			}
+			main {
+				width: 100%;
+				max-width: 26rem;
+				background: var(--karte);
+				border: 1px solid var(--rand);
+				border-radius: 14px;
+				padding: 1.5rem;
+			}
+			label {
+				display: block;
 				font-weight: 600;
+				margin: 0.75rem 0 0.25rem;
+			}
+			input:not([type='checkbox']) {
+				width: 100%;
+				font: inherit;
+				font-weight: 400;
+				line-height: 1.375rem;
+				padding: 7px 11px;
+				color: var(--text);
+				border: 1px solid var(--linie-stark);
+				border-radius: var(--radius);
+				background: var(--karte);
+			}
+			input::placeholder {
+				color: var(--leise);
+			}
+			input:not([type='checkbox']):hover {
+				border-color: var(--akzent);
+			}
+			.primaer,
+			.link {
+				width: 100%;
+				margin-top: 0.75rem;
 			}
 			.primaer:disabled {
-				opacity: 0.6;
 				cursor: wait;
-			}
-			.link {
-				margin-top: 14px;
-				border: 0;
-				background: none;
-				color: var(--akzent);
-				padding: 0;
-				font-size: 13px;
+				background: var(--leise);
 			}
 			.fehler {
 				color: var(--fehler);
-				font-size: 13px;
-				margin: 10px 0 0;
-				min-height: 1em;
+				font-size: var(--klein);
+				margin: 0.5rem 0 0;
 			}
 			.code {
 				font:
-					600 17px/1.6 ui-monospace,
+					600 1rem/1.5 ui-monospace,
 					Consolas,
 					monospace;
-				letter-spacing: 0.04em;
 				text-align: center;
-				padding: 12px;
-				border: 1px dashed var(--rand);
-				border-radius: 8px;
+				padding: 0.75rem;
+				border: 1px dashed var(--linie-stark);
+				border-radius: var(--radius);
 				user-select: all;
-				margin-bottom: 12px;
-				color: var(--text);
+				overflow-wrap: anywhere;
+				margin-bottom: 0.75rem;
 			}
 			.warnung {
-				background: var(--hinweis);
-				border: 1px solid var(--hinweis-rand);
-				border-radius: 8px;
-				padding: 10px 12px;
-				font-size: 13px;
-				color: var(--text);
+				background: var(--klaeren-hell);
+				border-left: 3px solid var(--klaeren);
+				padding: 0.75rem;
+				font-size: var(--klein);
+				color: var(--klaeren);
 			}
 			.haken {
 				display: flex;
 				gap: 8px;
 				align-items: flex-start;
 				font-weight: 400;
-				margin-top: 14px;
 			}
 			.haken input {
-				width: auto;
-				margin-top: 3px;
+				accent-color: var(--akzent);
+				margin: 3px 0 0;
+				width: 1rem;
+				height: 1rem;
+				flex-shrink: 0;
+			}
+			.haken input:not(:checked) {
+				appearance: none;
+				border: 1px solid var(--linie-stark);
+				border-radius: 0.25rem;
 			}
 		</style>
 	</head>
 	<body>
 		<main>
+			<div class="wortmarke">rechenschaft</div>
 			<!-- Passwort eingeben -->
 			<form id="eingeben" hidden>
-				<h1>Rechenschaft entsperren</h1>
+				<h1>Anwendung entsperren</h1>
 				<p>Deine Daten sind mit deinem Anwendungspasswort geschützt.</p>
 				<label for="passwort">Anwendungspasswort</label>
 				<input id="passwort" type="password" autocomplete="current-password" required autofocus />
@@ -177,7 +212,7 @@
 				<label for="code">Wiederherstellungscode</label>
 				<input id="code" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX-…" required />
 				<p class="fehler" role="alert"></p>
-				<button class="primaer" type="submit">Öffnen</button>
+				<button class="primaer" type="submit">Mit Code öffnen</button>
 				<button class="link" type="button" data-zu="eingeben">Zurück zum Passwort</button>
 			</form>
 
@@ -193,7 +228,7 @@
 				<label for="neu2">Passwort wiederholen</label>
 				<input id="neu2" type="password" autocomplete="new-password" minlength="10" required />
 				<p class="fehler" role="alert"></p>
-				<button class="primaer" type="submit">Festlegen</button>
+				<button class="primaer" type="submit">Passwort festlegen</button>
 			</form>
 
 			<!-- Wiederherstellungscode anzeigen -->
@@ -208,7 +243,7 @@
 				<label class="haken"
 					><input type="checkbox" id="notiert" required /> Ich habe den Code aufgeschrieben.</label
 				>
-				<button class="primaer" type="submit">Weiter</button>
+				<button class="primaer" type="submit">Rechenschaft öffnen</button>
 			</form>
 		</main>
 		<script>

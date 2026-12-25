@@ -26,7 +26,7 @@
 	<form
 		method="POST"
 		action={aktion('sammel')}
-		class="sticky top-[4.5rem] z-10 flex flex-wrap items-center gap-3 rounded-lg bg-stone-900 px-4 py-2 text-sm text-white shadow-lg"
+		class="sticky top-[4.5rem] z-10 flex flex-wrap items-center gap-3 blatt px-4 py-2 text-sm"
 		use:enhance={mitBestaetigung(
 			(submitter) => {
 				const a = aktionen.find((x) => x.wert === (submitter as HTMLButtonElement | null)?.value);
@@ -43,21 +43,17 @@
 		)}
 	>
 		{#each [...auswahl] as id (id)}<input type="hidden" name="id" value={id} />{/each}
-		<span class="font-medium">{auswahl.size} ausgewählt</span>
+		<span class="font-semibold">{auswahl.size} ausgewählt</span>
 		{#each aktionen as a (a.wert)}
 			<button
 				name="aktion"
 				value={a.wert}
 				disabled={laeuft}
-				class="rounded-full px-3 py-1 disabled:opacity-50 {a.gefahr
-					? 'bg-gefahr'
-					: 'bg-white/10 hover:bg-white/20'}">{a.label}</button
+				class={a.gefahr ? 'knopf-gefahr' : 'knopf-sekundaer'}>{a.label}</button
 			>
 		{/each}
-		<button
-			type="button"
-			class="ml-auto text-stone-300 hover:text-white"
-			onclick={() => auswahl.clear()}>Auswahl aufheben</button
+		<button type="button" class="ml-auto knopf-sekundaer" onclick={() => auswahl.clear()}
+			>Auswahl aufheben</button
 		>
 	</form>
 {/if}
@@ -66,8 +62,8 @@
 	<div
 		role="status"
 		class="rounded-lg p-3 text-sm {ergebnis.fehler.length
-			? 'bg-amber-50 text-amber-900'
-			: 'bg-teal-50 text-teal-900'}"
+			? 'bg-rot-hell text-rot'
+			: 'bg-stein text-stein-text'}"
 	>
 		<p>
 			{ergebnis.erledigt ? '✓ ' : ''}{ergebnis.erledigt}

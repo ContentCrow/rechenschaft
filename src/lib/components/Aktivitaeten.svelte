@@ -4,7 +4,7 @@
 		new Date(d).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
 </script>
 
-<section class="rounded-lg bg-white p-5 shadow-sm">
+<section class="blatt p-5">
 	<h2 class="ueberschrift-abschnitt">Verlauf</h2>
 	<ol class="mt-3 space-y-3 text-sm">
 		{#each liste as a (a.id)}

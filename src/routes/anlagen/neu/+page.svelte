@@ -8,7 +8,7 @@
 
 <svelte:head><title>Neue Anlage · Rechenschaft</title></svelte:head>
 <Kopfzeile titel="Anlage erfassen" zurueck="/anlagen" />
-<main class="p-3 md:p-6">
+<main class="p-3 md:px-6 md:py-4">
 	{#key form}<AnlageFormular
 			werte={form?.werte ?? {}}
 			fehler={form?.fehler}

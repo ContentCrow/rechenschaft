@@ -9,12 +9,12 @@
 
 <div class="mx-auto max-w-3xl space-y-4">
 	{#each versionen as v (v.version)}
-		<section class="rounded-lg bg-white p-4 shadow-sm md:p-6">
+		<section class="blatt p-4 md:p-6">
 			<h2 class="flex flex-wrap items-baseline gap-x-3 ueberschrift-abschnitt">
 				{v.version}
-				{#if v.datum}<span class="text-sm font-normal text-stone-500">{v.datum}</span>{/if}
+				{#if v.datum}<span class="text-sm font-normal text-leise">{v.datum}</span>{/if}
 				{#if v.version === installiert}
-					<span class="rounded-full bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-800"
+					<span class="rounded-full bg-stein px-2 py-0.5 text-klein font-semibold text-stein-text"
 						>installiert</span
 					>
 				{/if}
@@ -29,10 +29,10 @@
 
 <style>
 	.aenderungen :global(code) {
-		border-radius: 0.25rem;
-		background: var(--color-stone-100);
+		border-radius: var(--radius-md);
+		background: var(--color-stein);
 		padding: 0 0.25rem;
-		font-size: 0.8em;
+		font-size: var(--text-klein);
 	}
 	.aenderungen :global(strong) {
 		color: var(--color-stone-900);

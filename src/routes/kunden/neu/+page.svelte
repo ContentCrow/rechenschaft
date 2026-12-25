@@ -8,7 +8,7 @@
 
 <svelte:head><title>Neuer Kunde · Rechenschaft</title></svelte:head>
 <Kopfzeile titel="Neuen Kunden anlegen" zurueck="/kunden" />
-<main class="p-3 md:p-6">
+<main class="p-3 md:px-6 md:py-4">
 	{#key form}
 		<KundeFormular
 			werte={form?.werte ?? data.werte}

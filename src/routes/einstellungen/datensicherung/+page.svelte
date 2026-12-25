@@ -11,9 +11,9 @@
 
 	let { data, form }: PageProps = $props();
 
-	const karte = 'rounded-lg bg-white p-4 shadow-sm md:p-6';
+	const karte = 'blatt p-4 md:p-6';
 	const ARTEN = { ordner: 'Ordner', s3: 'S3-kompatibel', sftp: 'SFTP' } as const;
-	const FARBE = { gruen: 'bg-teal-600', gelb: 'bg-amber-500', rot: 'bg-gefahr' } as const;
+	const FARBE = { gruen: 'bg-stein-text', gelb: 'bg-klaeren', rot: 'bg-rot' } as const;
 	const datum = (iso: string | null) =>
 		iso ? new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '–';
 
@@ -67,7 +67,7 @@
 
 <svelte:head><title>Datensicherung · Einstellungen · Rechenschaft</title></svelte:head>
 
-<div class="mx-auto max-w-3xl space-y-6">
+<div class="max-w-3xl space-y-6">
 	<section class={karte}>
 		<h2 class="flex items-center gap-1 ueberschrift-abschnitt">
 			Datensicherung
@@ -97,7 +97,7 @@
 	</section>
 
 	{#if data.wiederhergestellt}
-		<section class="{karte} border-l-4 border-teal-600" role="status">
+		<section class="{karte} border-l-4 border-l-stein-text" role="status">
 			<h2 class="ueberschrift-abschnitt">Wiederhergestellt</h2>
 			<p class="mt-2 text-normal">
 				Deine Daten wurden aus der Sicherung vom {datum(data.wiederhergestellt.erstelltAm)} wiederhergestellt
@@ -112,7 +112,7 @@
 	{/if}
 
 	{#if data.programm}
-		<section class="{karte} {data.notfallblattAktuell ? '' : 'border-l-4 border-amber-500'}">
+		<section class="{karte} {data.notfallblattAktuell ? '' : 'border-l-4 border-l-klaeren'}">
 			<h2 class="ueberschrift-abschnitt">Notfallblatt</h2>
 			<p class="mt-2 text-normal">
 				Auf dem Notfallblatt stehen Sicherungspasswort und Wiederherstellungsschlüssel. Nur damit
@@ -121,12 +121,12 @@
 				aufbewahren und die PDF-Datei danach löschen.
 			</p>
 			{#if data.notfallblattAktuell}
-				<p class="mt-2 text-sm text-teal-800">
+				<p class="mt-2 text-sm text-stein-text">
 					✓ Bestätigt am {datum(data.notfallblattBestaetigt)}. Nach dem Einrichten neuer Ziele lohnt
 					sich ein neuer Ausdruck.
 				</p>
 			{:else}
-				<p class="mt-2 text-sm text-amber-700">
+				<p class="mt-2 text-sm text-klaeren">
 					{data.notfallblattBestaetigt
 						? 'Passwort oder Schlüssel haben sich geändert – bitte ein neues Blatt drucken.'
 						: 'Noch nicht bestätigt. Rechnungen lassen sich erst danach abschließen.'}
@@ -146,7 +146,7 @@
 							'Hast du das Notfallblatt ausgedruckt und getrennt vom Rechner aufbewahrt?'
 						)}
 					>
-						<button class="knopf-primaer">Ausgedruckt und aufbewahrt</button>
+						<button class="knopf-sekundaer">Ausgedruckt und aufbewahrt</button>
 					</form>
 				{/if}
 			</div>
@@ -160,12 +160,12 @@
 					ein Sync-Ordner (Nextcloud, OneDrive …), ein S3-Speicher oder ein SFTP-Server.
 				</p>
 			{/if}
-			<ul class="mt-3 divide-y divide-stone-200">
+			<ul class="mt-3 divide-y divide-linie">
 				{#each data.ziele as z (z.id)}
 					<li class="py-3">
 						<div class="flex flex-wrap items-start gap-3">
 							<div class="min-w-0 flex-1">
-								<p class="font-medium text-stone-900">
+								<p class="font-semibold text-stone-900">
 									<span
 										class="mr-1 inline-block size-2.5 rounded-full {FARBE[z.ampel.farbe]}"
 										aria-hidden="true"
@@ -175,7 +175,7 @@
 									>
 								</p>
 								<p class="text-hinweis break-all">{z.adresse}</p>
-								<p class="text-sm text-stone-600">
+								<p class="text-sm text-leise">
 									Zuletzt gesichert: {datum(z.letzteSicherungAm)} · Letzte Probe: {datum(
 										z.letzteProbeAm
 									)}
@@ -183,14 +183,14 @@
 								{#if z.aktiv && z.ampel.farbe !== 'gruen'}<p class="text-sm text-stone-800">
 										{z.ampel.text}
 									</p>{/if}
-								{#if z.letzterFehler}<p class="text-sm text-red-700">
+								{#if z.letzterFehler}<p class="text-sm text-rot">
 										Letzte Sicherung fehlgeschlagen: {z.letzterFehler}
 									</p>{/if}
-								{#if z.probeFehler}<p class="text-sm text-red-700">
+								{#if z.probeFehler}<p class="text-sm text-rot">
 										Letzte Probe fehlgeschlagen: {z.probeFehler}
 									</p>{/if}
 								{#if z.gleichesLaufwerk}
-									<p class="text-sm text-amber-700">
+									<p class="text-sm text-klaeren">
 										Liegt auf demselben Laufwerk wie die Daten – schützt nicht vor einem Defekt oder
 										Diebstahl des Rechners.
 									</p>
@@ -200,7 +200,7 @@
 										<summary class="cursor-pointer text-teal-700"
 											>Öffentlicher SSH-Schlüssel</summary
 										>
-										<code class="mt-1 block rounded bg-stone-100 p-2 text-xs break-all select-all"
+										<code class="mt-1 block rounded bg-stein p-2 text-klein break-all select-all"
 											>{z.oeffentlicherSchluessel}</code
 										>
 									</details>
@@ -266,21 +266,27 @@
 				<legend class="sr-only">Art des Ziels</legend>
 				{#each Object.entries(ARTEN) as [wert, label] (wert)}
 					<label class="flex items-center gap-2">
-						<input type="radio" name="zielart" value={wert} bind:group={art} />
+						<input
+							type="radio"
+							name="zielart"
+							value={wert}
+							bind:group={art}
+							class="border-linie-stark"
+						/>
 						{label}
 					</label>
 				{/each}
 			</fieldset>
 
 			{#if art === 'sftp'}
-				<div class="mt-4 rounded-md border border-stone-200 p-3 text-sm">
+				<div class="mt-4 rounded-md border border-linie p-3 text-sm">
 					<p class="text-stone-700">
 						SFTP braucht einen Schlüssel statt eines Passworts. Rechenschaft erzeugt ihn; den
 						öffentlichen Teil hinterlegst du beim Anbieter (z. B. Hetzner Storage Box:
 						„SSH-Schlüssel“).
 					</p>
 					{#if sshOeffentlich}
-						<code class="mt-2 block rounded bg-stone-100 p-2 text-xs break-all select-all"
+						<code class="mt-2 block rounded bg-stein p-2 text-klein break-all select-all"
 							>{sshOeffentlich}</code
 						>
 					{:else}
@@ -307,7 +313,7 @@
 				<input type="hidden" name="sshToken" value={sshToken} />
 				<label class="block">
 					<span class="feld-label"
-						>Name <span class="font-normal text-stone-500">(freiwillig)</span></span
+						>Name <span class="font-normal text-leise">(freiwillig)</span></span
 					>
 					<input
 						name="name"
@@ -320,7 +326,7 @@
 				{#if art === 'ordner'}
 					<label class="block">
 						<span class="feld-label">Ordner</span>
-						<div class="mt-1 flex gap-2">
+						<div class="mt-1 flex flex-wrap gap-2">
 							<input
 								name="ordner"
 								class="feld"
@@ -329,7 +335,7 @@
 							/>
 							{#if desktop()?.waehleOrdner}
 								<button type="button" class="knopf-sekundaer" onclick={waehleOrdner}
-									>Wählen …</button
+									>Ordner wählen …</button
 								>
 							{/if}
 						</div>
@@ -351,7 +357,7 @@
 						</label>
 						<label class="block">
 							<span class="feld-label"
-								>Unterordner <span class="font-normal text-stone-500">(freiwillig)</span></span
+								>Unterordner <span class="font-normal text-leise">(freiwillig)</span></span
 							>
 							<input
 								name="unterordner"
@@ -374,7 +380,7 @@
 						</label>
 						<label class="block">
 							<span class="feld-label"
-								>Region <span class="font-normal text-stone-500">(falls verlangt)</span></span
+								>Region <span class="font-normal text-leise">(falls verlangt)</span></span
 							>
 							<input
 								name="region"
@@ -421,7 +427,10 @@
 				{/if}
 
 				<div class="flex flex-wrap items-center gap-3">
-					<button class="knopf-primaer" disabled={pruefe || (art === 'sftp' && !sshToken)}>
+					<button
+						class={data.ziele.length ? 'knopf-sekundaer' : 'knopf-primaer'}
+						disabled={pruefe || (art === 'sftp' && !sshToken)}
+					>
 						{pruefe ? 'Wird geprüft …' : 'Prüfen und speichern'}
 					</button>
 					{#if form && 'fehler' in form && form.fehler}<Hinweis
@@ -441,10 +450,9 @@
 				<ul class="mt-2 space-y-1 text-sm">
 					{#each data.laeufe as l (l.id)}
 						<li class="flex gap-2">
-							<span class={l.ok ? 'text-teal-700' : 'text-red-700'}>{l.ok ? '✓' : '✗'}</span>
-							<span class="text-stone-500 tabular-nums">{datum(l.beginn)}</span>
-							<span class="text-stone-500"
-								>{data.ziele.find((z) => z.id === l.zielId)?.name ?? ''}</span
+							<span class={l.ok ? 'text-stein-text' : 'text-rot'}>{l.ok ? '✓' : '✗'}</span>
+							<span class="text-leise tabular-nums">{datum(l.beginn)}</span>
+							<span class="text-leise">{data.ziele.find((z) => z.id === l.zielId)?.name ?? ''}</span
 							>
 							<span class="min-w-0 flex-1 break-words text-stone-800"
 								>{l.art === 'probe' ? 'Probe: ' : ''}{l.meldung}</span

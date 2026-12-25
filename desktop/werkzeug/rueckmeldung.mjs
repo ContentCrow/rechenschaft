@@ -76,8 +76,8 @@ try {
 	await f.waitForTimeout(500);
 
 	// Seitenleiste führt zur Rückmeldung
-	await f.click('nav a[href="/rueckmeldung?art=fehler"]');
-	await f.waitForURL(/\/rueckmeldung\?art=fehler/);
+	await f.click('nav a[href="/rueckmeldung"]');
+	await f.waitForURL(/\/rueckmeldung/);
 	const vorschau = await f.locator('details pre').textContent();
 	pruefe(
 		vorschau.includes('Abnahmefehler bei ‹Firma› für ‹Kunde›'),

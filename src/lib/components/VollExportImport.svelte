@@ -12,13 +12,16 @@
 		vorschau,
 		ergebnis,
 		fehler,
-		nurImport = false
+		nurImport = false,
+		exportPrimaer = false
 	}: {
 		vorschau: (VollImportAnalyse & { sitzung: string }) | null;
 		ergebnis: Record<string, number> | null;
 		fehler: string | null;
 		/** Im Startdialog: nur Einspielen, ohne Export-Abschnitt. */
 		nurImport?: boolean;
+		/** Nur solange auf der Seite kein Import zur Bestätigung vorliegt. */
+		exportPrimaer?: boolean;
 	} = $props();
 
 	let datei = $state<FileList | null>(null);
@@ -53,30 +56,29 @@
 </script>
 
 {#if !nurImport}
-	<section class="rounded-lg bg-white p-6 shadow-sm">
+	<section class="blatt p-4 md:p-6">
 		<h2 class="ueberschrift-abschnitt">Rechenschaft-Export</h2>
-		<p class="mt-1 text-sm text-stone-600">
+		<p class="mt-1 text-sm text-leise">
 			Alle Daten, Einstellungen und Dateien als ZIP: eine CSV-Datei je Tabelle (Excel-tauglich) und
 			alle Belege und Rechnungen mit sprechenden Namen, z. B.
 			<code>belege/ausgaben/2025/001_Netcup_Webhosting.pdf</code>. Zum Umziehen auf einen anderen
 			Rechner oder als zusätzliche Sicherung. Benutzerkonto und Passwort sind nicht enthalten.
 		</p>
-		<p class="mt-2 text-sm text-amber-700">
+		<p class="mt-2 text-sm text-klaeren">
 			Das ZIP ist nicht verschlüsselt. Wer die Datei hat, kann alle Kunden, Rechnungen und Belege
 			lesen. Lege sie nur dort ab, wo sie geschützt ist, und lösche Kopien im Download-Ordner.
 		</p>
 		<a
 			href={resolve('/einstellungen/export')}
 			download
-			class="mt-4 inline-block rounded-full bg-teal-700 px-5 py-2 text-sm font-medium text-white hover:bg-teal-800"
-			>Export herunterladen</a
+			class="mt-4 {exportPrimaer ? 'knopf-primaer' : 'knopf-sekundaer'}">Export herunterladen</a
 		>
 	</section>
 {/if}
 
-<section class={nurImport ? '' : 'rounded-lg bg-white p-6 shadow-sm'}>
+<section class={nurImport ? '' : 'blatt p-4 md:p-6'}>
 	{#if !nurImport}<h2 class="ueberschrift-abschnitt">Rechenschaft-Import</h2>{/if}
-	<p class="mt-1 text-sm text-stone-600">
+	<p class="mt-1 text-sm text-leise">
 		Nur in eine <b>frisch eingerichtete, leere</b> Instanz – ohne Kunden, Artikel, Rechnungen, Ausgaben,
 		Anlagen und Finanzierungen. Die Standard-Einstellungen der neuen Instanz werden durch die aus dem
 		Export ersetzt. Zusammenführen mit vorhandenen Daten ist nicht vorgesehen, weil sonst Rechnungsnummern
@@ -93,7 +95,7 @@
 			type="button"
 			disabled={laeuft || !datei?.length}
 			onclick={hochladen}
-			class="rounded-full bg-teal-700 px-5 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-50"
+			class={nurImport && !vorschau ? 'knopf-primaer' : 'knopf-sekundaer'}
 		>
 			{laeuft ? `Lade hoch … ${Math.round(fortschritt * 100)} %` : 'Hochladen & prüfen'}
 		</button>
@@ -111,21 +113,21 @@
 	</form>
 
 	{#if ergebnis}
-		<p class="mt-4 rounded bg-teal-50 p-3 text-sm text-teal-900">
+		<p class="mt-4 rounded-md bg-stein p-3 text-sm text-stein-text">
 			✓ Import abgeschlossen: {summe(ergebnis)} Datensätze, davon {ergebnis.rechnungen ?? 0} Rechnungen,
 			{ergebnis.ausgaben ?? 0} Ausgaben und {ergebnis.dateien ?? 0} Dateien.
 			<a href={resolve('/')} class="underline">Zur Übersicht</a>
 		</p>
 	{:else if vorschau}
-		<div class="mt-4 rounded-lg border border-stone-200 p-4 text-sm">
-			<p class="font-medium">
+		<div class="mt-4 rounded-lg border border-linie p-4 text-sm">
+			<p class="font-semibold">
 				Export {vorschau.manifest?.erstelltAm
 					? `vom ${new Date(vorschau.manifest.erstelltAm).toLocaleString('de-DE')}`
 					: ''}{vorschau.manifest?.app ? ` (Version ${vorschau.manifest.app})` : ''} · {vorschau.dateien}
 				Dateien
 			</p>
 			{#if vorschau.tabellen.length}
-				<ul class="mt-2 grid grid-cols-2 gap-x-6 text-stone-600 sm:grid-cols-3">
+				<ul class="mt-2 grid gap-x-6 gap-y-1 text-leise md:grid-cols-2 lg:grid-cols-3">
 					{#each vorschau.tabellen.filter((t) => t.zeilen) as t (t.name)}
 						<li class="flex justify-between">
 							<span>{t.name}</span><span class="tabular-nums">{t.zeilen}</span>
@@ -133,8 +135,8 @@
 					{/each}
 				</ul>
 			{/if}
-			{#each vorschau.fehler as f (f)}<p class="mt-2 text-red-700">✗ {f}</p>{/each}
-			{#each vorschau.hinweise as h (h)}<p class="mt-1 text-amber-800">{h}</p>{/each}
+			{#each vorschau.fehler as f (f)}<p class="mt-2 text-rot">✗ {f}</p>{/each}
+			{#each vorschau.hinweise as h (h)}<p class="mt-1 text-klaeren">{h}</p>{/each}
 			<form
 				method="POST"
 				action={aktion('vollImportieren')}
@@ -148,9 +150,7 @@
 				)}
 			>
 				<input type="hidden" name="sitzung" value={vorschau.sitzung} />
-				<button
-					disabled={vorschau.fehler.length > 0 || laeuft}
-					class="rounded-full bg-teal-700 px-5 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-50"
+				<button disabled={vorschau.fehler.length > 0 || laeuft} class="knopf-primaer"
 					>{laeuft ? 'Importiere …' : 'Importieren'}</button
 				>
 			</form>

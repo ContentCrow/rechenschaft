@@ -142,8 +142,7 @@
 		});
 	});
 
-	const feld =
-		'w-full rounded border-transparent bg-stone-50 px-2 py-1 hover:border-stone-300 focus:border-teal-600 focus:bg-white focus:ring-teal-600';
+	const feld = 'feld min-w-0 bg-flaeche-2 px-2 focus:bg-flaeche focus:ring-teal-700';
 	const zahlFeld = feld + ' text-right tabular-nums';
 	const hinweisFehler = $derived<string[]>(form && 'fehler' in form ? (form.fehler ?? []) : []);
 </script>
@@ -188,10 +187,10 @@
 		{/snippet}
 	</Kopfzeile>
 
-	<main class="p-3 md:p-6">
+	<main class="p-3 md:px-6 md:py-4">
 		{#each absprachen as v (v.id)}
 			<div
-				class="mx-auto mb-4 max-w-[210mm] rounded-lg border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900"
+				class="mx-auto mb-4 max-w-5xl rounded-lg border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900"
 			>
 				<p class="font-medium">
 					Vereinbarung {v.kundeId === kundeId ? 'mit diesem Kunden' : `für ${v.kundeName}`} (seit {formatDatum(
@@ -209,12 +208,12 @@
 						.join(' · ')}
 				</p>
 				{#if !v.gewerblich}
-					<p class="mt-1 font-medium text-amber-800">
+					<p class="mt-1 font-medium text-klaeren">
 						Nicht gewerblich vereinbart (z. B. Minijob/privat) – dafür keine Rechnung stellen.
 					</p>
 				{/if}
 				{#if v.rechnungsempfaengerId && v.kundeId === kundeId}
-					<p class="mt-1 text-amber-800">
+					<p class="mt-1 text-klaeren">
 						Laut Vereinbarung geht die Rechnung an {v.empfaengerName} – nicht an diesen Kunden.
 					</p>
 				{/if}
@@ -228,7 +227,7 @@
 		{/each}
 		{#if hinweisFehler.length}
 			<div
-				class="mx-auto mb-4 max-w-[210mm] rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+				class="mx-auto mb-4 max-w-5xl rounded-lg border border-rot bg-rot-hell p-4 text-sm text-rot"
 				role="alert"
 			>
 				<p class="font-medium">Nicht gespeichert:</p>
@@ -239,27 +238,27 @@
 		{/if}
 
 		<div
-			class="mx-auto max-w-5xl space-y-6 rounded-sm bg-white px-4 py-6 shadow-sm md:space-y-8 md:px-12 md:py-10"
+			class="mx-auto max-w-5xl space-y-6 blatt border-dashed px-4 py-6 md:space-y-8 md:px-12 md:py-10"
 		>
 			<!-- Kopf: Logo/Firmenname kommt aus den Einstellungen -->
-			<p class="text-center text-xl text-stone-400">{data.firma.name}</p>
+			<p class="text-center text-xl text-leise">{data.firma.name}</p>
 
-			<div class="grid gap-8 lg:grid-cols-[85mm_minmax(0,1fr)]">
+			<div class="grid gap-8 lg:grid-cols-[20rem_minmax(0,1fr)]">
 				<!-- Empfänger -->
 				<div>
-					<p class="truncate text-[7.5pt] text-stone-500">
+					<p class="truncate text-klein text-leise">
 						{[data.firma.name, data.firma.strasse, [data.firma.plz, data.firma.ort].join(' ')]
 							.filter((x) => x.trim())
 							.join(' · ')}
 					</p>
 					{#if kunde}
 						<div
-							class="group relative mt-2 rounded border border-transparent p-1 hover:border-stone-200"
+							class="group relative mt-2 rounded border border-transparent p-1 hover:border-linie"
 						>
 							{#each anschrift(kunde) as z, i (i)}<div>{z}</div>{/each}
 							<button
 								type="button"
-								class="mt-1 text-xs text-teal-700 underline"
+								class="mt-1 knopf-sekundaer"
 								onclick={() => {
 									kundeId = null;
 									aendern();
@@ -267,11 +266,11 @@
 							>
 						</div>
 						{#if kunde.anmerkungAnzeigen && kunde.anmerkung}<p
-								class="mt-2 rounded bg-amber-50 p-2 text-xs text-amber-900"
+								class="mt-2 rounded bg-klaeren-hell p-2 text-klein text-klaeren"
 							>
 								Anmerkung: {kunde.anmerkung}
 							</p>{/if}
-						{#if kunde.rabattHundertstel}<p class="mt-1 text-xs text-stone-500">
+						{#if kunde.rabattHundertstel}<p class="mt-1 text-klein text-leise">
 								Kundenrabatt {kunde.rabattHundertstel / 100} % wird bei Artikeln vorbelegt.
 							</p>{/if}
 					{:else}
@@ -287,15 +286,15 @@
 							<a
 								href={resolve('/kunden/neu')}
 								target="_blank"
-								class="mt-1 inline-block text-xs text-teal-700 underline">Neuen Kunden anlegen</a
+								class="mt-1 inline-block text-klein text-teal-700 underline">Neuen Kunden anlegen</a
 							>
 						</div>
 					{/if}
 				</div>
 
 				<!-- Infoblock -->
-				<div class="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1.5 text-sm">
-					<span class="font-semibold">Rechnungs-Nr.</span><span class="text-right text-stone-500"
+				<div class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 text-sm">
+					<span class="font-semibold">Rechnungs-Nr.</span><span class="text-right text-leise"
 						>wird beim Abschließen vergeben</span
 					>
 					<span class="font-semibold">Kunden-Nr.</span><span class="text-right"
@@ -331,17 +330,17 @@
 						/>
 					{/if}
 					<span></span>
-					<label class="flex items-center justify-end gap-1.5 text-xs text-stone-600">
+					<label class="flex items-center justify-end gap-1.5 text-klein text-leise">
 						<input
 							type="checkbox"
 							bind:checked={zeitraum}
 							onchange={() => {
 								if (!zeitraum) leistungBis = '';
 							}}
-							class="rounded border-stone-300"
+							class="rounded border-linie-stark"
 						/>Leistungszeitraum
 					</label>
-					{#if !leistungVon}<span class="col-span-2 text-right text-xs text-stone-500"
+					{#if !leistungVon}<span class="col-span-2 text-right text-klein text-leise"
 							>Leer = Leistungsdatum entspricht Rechnungsdatum</span
 						>{/if}
 				</div>
@@ -352,7 +351,7 @@
 				<input
 					name="titel"
 					bind:value={titel}
-					class="{feld} text-3xl font-normal"
+					class="{feld} text-xl font-normal"
 					aria-label="Titel"
 				/>
 				<textarea
@@ -366,7 +365,7 @@
 			<!-- Positionen: Spalten nach dem Platz auf dem Blatt, nicht nach der Fensterbreite -->
 			<div class="@container">
 				<div
-					class="grid gap-2 border-b border-stone-200 pb-2 text-sm font-semibold @max-3xl:hidden @3xl:grid-cols-[minmax(14rem,1fr)_4.5rem_6rem_6.5rem_4rem_6.5rem_1.5rem]"
+					class="grid gap-2 border-b border-linie pb-2 text-sm font-semibold @max-3xl:hidden @3xl:grid-cols-[minmax(0,1fr)_4.5rem_7.5rem_6.5rem_4rem_6.5rem_1.5rem]"
 				>
 					<span>Bezeichnung</span><span class="text-right">Menge</span><span>Einheit</span><span
 						class="text-right">Preis</span
@@ -374,11 +373,11 @@
 					></span>
 				</div>
 				{#each positionen as p, i (i)}
-					<div class="group border-b border-stone-100 py-3">
+					<div class="group border-b border-linie py-3">
 						<div
-							class="grid grid-cols-[repeat(4,minmax(0,1fr))_1.5rem] items-start gap-2 @3xl:grid-cols-[minmax(14rem,1fr)_4.5rem_6rem_6.5rem_4rem_6.5rem_1.5rem]"
+							class="grid grid-cols-[repeat(2,minmax(0,1fr))_1.5rem] items-start gap-2 @lg:grid-cols-[repeat(4,minmax(0,1fr))_1.5rem] @3xl:grid-cols-[minmax(0,1fr)_4.5rem_7.5rem_6.5rem_4rem_6.5rem_1.5rem]"
 						>
-							<div class="@max-3xl:col-span-4">
+							<div class="@max-lg:col-span-2 @lg:@max-3xl:col-span-4">
 								<Auswahlfeld
 									optionen={artikelOptionen}
 									bind:wert={p.bezeichnung}
@@ -395,7 +394,7 @@
 								/>
 							</div>
 							<label class="flex flex-col @3xl:contents"
-								><span class="text-xs text-stone-500 @3xl:hidden">Menge</span>
+								><span class="text-klein text-leise @3xl:hidden">Menge</span>
 								<input
 									bind:value={p.menge}
 									inputmode="decimal"
@@ -404,9 +403,9 @@
 								/></label
 							>
 							<label class="flex flex-col @3xl:contents"
-								><span class="text-xs text-stone-500 @3xl:hidden">Einheit</span>
+								><span class="text-klein text-leise @3xl:hidden">Einheit</span>
 								<select
-									class={feld}
+									class="{feld} pr-8"
 									aria-label="Einheit Position {i + 1}"
 									value={p.einheitCode + '|' + p.einheitName}
 									onchange={(e) => {
@@ -425,7 +424,7 @@
 								</select></label
 							>
 							<label class="flex flex-col @3xl:contents"
-								><span class="text-xs text-stone-500 @3xl:hidden">Preis</span>
+								><span class="text-klein text-leise @3xl:hidden">Preis</span>
 								<input
 									bind:value={p.preis}
 									inputmode="decimal"
@@ -435,7 +434,7 @@
 								/></label
 							>
 							<label class="flex flex-col @3xl:contents"
-								><span class="text-xs text-stone-500 @3xl:hidden">Rabatt %</span>
+								><span class="text-klein text-leise @3xl:hidden">Rabatt %</span>
 								<input
 									bind:value={p.rabatt}
 									inputmode="decimal"
@@ -444,24 +443,24 @@
 									aria-label="Rabatt Position {i + 1}"
 								/></label
 							>
-							<span class="py-1 text-right tabular-nums @max-3xl:col-span-4"
-								><span class="mr-1 text-xs text-stone-500 @3xl:hidden">Gesamt</span>{zeilenGesamt(
+							<span class="py-1 text-right tabular-nums @max-lg:col-span-2 @lg:@max-3xl:col-span-4"
+								><span class="mr-1 text-klein text-leise @3xl:hidden">Gesamt</span>{zeilenGesamt(
 									i
 								)}</span
 							>
 							<div
-								class="flex flex-col items-center text-stone-400 group-focus-within:opacity-100 group-hover:opacity-100 @max-3xl:col-start-5 @max-3xl:row-span-3 @max-3xl:row-start-1 @max-3xl:gap-2 @3xl:opacity-0"
+								class="flex flex-col items-center gap-1 text-leise @max-3xl:row-span-3 @max-3xl:row-start-1 @max-3xl:gap-2 @max-lg:col-start-3 @lg:@max-3xl:col-start-5"
 							>
 								<button
 									type="button"
 									title="Nach oben"
-									class="hover:text-stone-900"
+									class="knopf-symbol size-6"
 									onclick={() => verschiebe(i, -1)}>↑</button
 								>
 								<button
 									type="button"
 									title="Position entfernen"
-									class="hover:text-red-700"
+									class="knopf-symbol size-6 hover:border-rot hover:text-rot"
 									onclick={() => {
 										positionen.splice(i, 1);
 										if (!positionen.length) positionen.push(leerePosition());
@@ -471,7 +470,7 @@
 								<button
 									type="button"
 									title="Nach unten"
-									class="hover:text-stone-900"
+									class="knopf-symbol size-6"
 									onclick={() => verschiebe(i, 1)}>↓</button
 								>
 							</div>
@@ -480,31 +479,31 @@
 							bind:value={p.beschreibung}
 							rows={Math.max(2, p.beschreibung.split('\n').length)}
 							placeholder="Beschreibung zu dieser Position (optional)"
-							class="{feld} mt-1 text-sm text-stone-600"
+							class="{feld} mt-1 text-sm text-leise"
 							aria-label="Beschreibung Position {i + 1}"></textarea>
-						{#if auswertung.fehler[i]}<p class="mt-1 text-xs text-red-700">
+						{#if auswertung.fehler[i]}<p class="mt-1 text-klein text-rot">
 								{auswertung.fehler[i]}
 							</p>{/if}
 					</div>
 				{/each}
 				<button
 					type="button"
-					class="mt-3 rounded-full border border-dashed border-teal-700 px-4 py-1.5 text-sm text-teal-800 hover:bg-teal-50"
+					class="mt-3 knopf-sekundaer"
 					onclick={() => {
 						positionen.push(leerePosition());
 						aendern();
 					}}
 				>
-					+ Position
+					Position hinzufügen
 				</button>
 				<InfoTipp
 					text="Beschreibung formatieren: **fett**, *kursiv*, Zeile beginnt mit * oder - = Aufzählung, 1. = Nummerierung, Leerzeile = neuer Absatz."
 				/>
-				{#if !einheitStandard}<p class="mt-2 text-xs text-amber-800">
+				{#if !einheitStandard}<p class="mt-2 text-klein text-klaeren">
 						Keine Einheiten angelegt.
 					</p>{/if}
 
-				<div class="mt-6 ml-auto w-72 space-y-1 text-sm">
+				<div class="mt-6 ml-auto w-full max-w-72 space-y-1 text-sm">
 					{#if !data.kleinunternehmer}
 						<div class="flex justify-between">
 							<span>Netto</span><span class="tabular-nums">{formatEuro(summen.nettoCent)}</span>
@@ -515,10 +514,10 @@
 							>
 						</div>
 					{/if}
-					<div
-						class="flex justify-between border-b-4 border-double border-stone-200 pb-1 font-semibold"
-					>
-						<span>Gesamt</span><span class="tabular-nums">{formatEuro(summen.bruttoCent)}</span>
+					<div class="flex justify-between border-t border-linie-stark pt-2 font-semibold">
+						<span>Gesamt</span><span class="endsumme tabular-nums"
+							>{formatEuro(summen.bruttoCent)}</span
+						>
 					</div>
 				</div>
 			</div>
@@ -534,7 +533,7 @@
 				</label>
 				{#if bedingung}
 					{@const f = faelligkeit(bedingung, rechnungsdatum)}
-					<p class="text-stone-600">
+					<p class="text-leise">
 						<TextVorschau
 							text={bedingung.textVorlage || STANDARDTEXTE[bedingung.art]}
 							werte={{
@@ -546,9 +545,9 @@
 						/>
 					</p>
 				{/if}
-				{#if data.kleinunternehmer}<p class="text-stone-600">
+				{#if data.kleinunternehmer}<p class="text-leise">
 						Gemäß § 19 Abs. 1 UStG wird keine Umsatzsteuer berechnet. <span
-							class="text-xs text-stone-500">(automatisch)</span
+							class="text-klein text-leise">(automatisch)</span
 						>
 					</p>{/if}
 				<textarea
@@ -558,21 +557,21 @@
 					class={feld}
 					aria-label="Schlusstext"></textarea>
 				{#if page.data.module?.erechnung}
-					<label class="flex items-start gap-2 rounded-md border border-stone-200 p-3">
+					<label class="flex items-start gap-2 rounded-md border border-linie p-3">
 						<input type="hidden" name="eRechnungSchalter" value="1" />
 						<input
 							type="checkbox"
 							name="eRechnung"
 							checked={r.eRechnung}
 							onchange={() => (geaendert = true)}
-							class="mt-0.5 rounded border-stone-300"
+							class="mt-0.5 rounded border-linie-stark"
 						/>
 						<span>
 							<span class="font-semibold">Als E-Rechnung ausstellen</span>
 							<InfoTipp
 								text="Erzeugt beim Abschließen zusätzlich eine XRechnung (XML), die auch ins PDF eingebettet wird. Für Kleinunternehmer freiwillig (§ 34a UStDV); an Unternehmen ohne Zustimmung, an Privatkunden nur mit deren Zustimmung. Nötig: E-Mail des Kunden sowie eigene E-Mail, Telefon, Steuernummer und IBAN."
 							/>
-							<span class="block text-xs text-stone-500"
+							<span class="block text-klein text-leise"
 								>XRechnung 3.0 (XML), auch im PDF eingebettet</span
 							>
 						</span>
@@ -580,7 +579,7 @@
 				{/if}
 			</div>
 
-			<p class="border-t border-stone-200 pt-4 text-center text-xs text-stone-400">
+			<p class="border-t border-linie pt-4 text-center text-klein text-leise">
 				Fußzeile mit Firmen- und Bankdaten aus den Einstellungen
 			</p>
 		</div>

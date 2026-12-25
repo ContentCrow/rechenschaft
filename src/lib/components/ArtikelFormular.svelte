@@ -20,7 +20,7 @@
 		kleinunternehmer: boolean;
 	} = $props();
 
-	const feld = 'mt-1 w-full rounded-md border-stone-300 aria-invalid:border-red-500';
+	const feld = 'mt-1 feld aria-invalid:border-rot';
 	const v = (k: string) => (werte[k] ?? '') as string;
 	const preis = $derived(
 		werte.preis !== undefined
@@ -37,19 +37,19 @@
 </script>
 
 {#snippet fehlertext(name: string)}
-	{#if fehler[name]}<span class="mt-1 block text-xs text-red-600">{fehler[name]}</span>{/if}
+	{#if fehler[name]}<span class="mt-1 block text-klein text-rot">{fehler[name]}</span>{/if}
 {/snippet}
 
 <form
 	method="POST"
 	action={aktion('speichern')}
 	use:enhance
-	class="mx-auto max-w-3xl space-y-8 rounded-lg bg-white p-8 shadow-sm"
+	class="mx-auto max-w-3xl space-y-6 blatt p-4 md:p-6"
 >
-	<section class="grid gap-4 md:grid-cols-[10rem_1fr]">
-		<h2 class="ueberschrift-abschnitt">Bezeichnung</h2>
+	<section class="grid gap-4 lg:grid-cols-[10rem_minmax(0,1fr)]">
+		<h2 class="ueberschrift-teil">Bezeichnung</h2>
 		<div class="space-y-4">
-			<label class="block w-40 text-sm font-medium text-stone-700"
+			<label class="feld-label w-40"
 				>Artikel-Nr.<input
 					name="nummer"
 					value={v('nummer')}
@@ -57,7 +57,7 @@
 					aria-invalid={fehler.nummer ? 'true' : undefined}
 				/>{@render fehlertext('nummer')}</label
 			>
-			<label class="block text-sm font-medium text-stone-700"
+			<label class="feld-label"
 				>Bezeichnung<input
 					name="bezeichnung"
 					value={v('bezeichnung')}
@@ -65,31 +65,31 @@
 					aria-invalid={fehler.bezeichnung ? 'true' : undefined}
 				/>{@render fehlertext('bezeichnung')}</label
 			>
-			<label class="block text-sm font-medium text-stone-700"
-				>Beschreibung <span class="font-normal text-stone-500"
+			<label class="feld-label"
+				>Beschreibung <span class="font-normal text-leise"
 					>(erscheint unter der Bezeichnung auf der Rechnung)</span
 				><textarea name="beschreibung" rows="4" class={feld}>{v('beschreibung')}</textarea></label
 			>
 		</div>
 	</section>
-	<section class="grid gap-4 border-t border-stone-200 pt-6 md:grid-cols-[10rem_1fr]">
-		<h2 class="ueberschrift-abschnitt">
+	<section class="grid gap-4 border-t border-linie pt-6 lg:grid-cols-[10rem_minmax(0,1fr)]">
+		<h2 class="ueberschrift-teil">
 			Preis
 			{#if kleinunternehmer}<InfoTipp
 					text="Als Kleinunternehmer stellst du keine Umsatzsteuer in Rechnung – der Preis ist der Rechnungsbetrag."
 				/>{/if}
 		</h2>
-		<div class="grid grid-cols-2 gap-3">
-			<label class="block text-sm font-medium text-stone-700"
+		<div class="grid gap-3 sm:grid-cols-2">
+			<label class="feld-label"
 				>{kleinunternehmer ? 'Preis' : 'Verkaufspreis (netto)'}<input
 					name="preis"
 					value={preis}
 					inputmode="decimal"
-					class={feld}
+					class="{feld} text-right tabular-nums"
 					aria-invalid={fehler.preis ? 'true' : undefined}
 				/>{@render fehlertext('preis')}</label
 			>
-			<label class="block text-sm font-medium text-stone-700"
+			<label class="feld-label"
 				>Einheit
 				<select name="einheitId" class={feld}>
 					<option value="">–</option>
@@ -102,41 +102,36 @@
 			{#if kleinunternehmer}
 				<input type="hidden" name="steuersatz" value={satz} />
 			{:else}
-				<label class="block text-sm font-medium text-stone-700"
+				<label class="feld-label"
 					>Umsatzsteuer (%)<input
 						name="steuersatz"
 						value={satz}
 						inputmode="decimal"
-						class={feld}
+						class="{feld} text-right tabular-nums"
 					/>{@render fehlertext('steuersatz')}</label
 				>
 			{/if}
 		</div>
 	</section>
-	<section class="grid gap-4 border-t border-stone-200 pt-6 md:grid-cols-[10rem_1fr]">
-		<h2 class="ueberschrift-abschnitt">Anmerkungen</h2>
+	<section class="grid gap-4 border-t border-linie pt-6 lg:grid-cols-[10rem_minmax(0,1fr)]">
+		<h2 class="ueberschrift-teil">Anmerkungen</h2>
 		<div class="space-y-2">
-			<textarea
-				name="anmerkung"
-				rows="2"
-				aria-label="Anmerkungen"
-				class="w-full rounded-md border-stone-300">{v('anmerkung')}</textarea
+			<textarea name="anmerkung" rows="2" aria-label="Anmerkungen" class="feld"
+				>{v('anmerkung')}</textarea
 			>
-			<label class="flex items-center gap-2 text-sm text-stone-600"
+			<label class="flex items-center gap-2 text-sm text-leise"
 				><input
 					type="checkbox"
 					name="anmerkungAnzeigen"
 					checked={Boolean(werte.anmerkungAnzeigen)}
-					class="rounded border-stone-300"
+					class="rounded border-linie-stark"
 				/>Anmerkung beim Einfügen in eine Rechnung anzeigen</label
 			>
 		</div>
 	</section>
-	<div class="border-t border-stone-200 pt-6">
+	<div class="border-t border-linie pt-6">
 		<div class="flex justify-end">
-			<button class="rounded-full bg-teal-700 px-6 py-2 font-medium text-white hover:bg-teal-800"
-				>Speichern</button
-			>
+			<button class="knopf-primaer">Artikel speichern</button>
 		</div>
 		{#if gespeichert}<Hinweis />{/if}
 		{#if Object.values(fehler).some(Boolean)}<Hinweis

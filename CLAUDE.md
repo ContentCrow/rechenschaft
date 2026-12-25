@@ -59,7 +59,19 @@ abgelegte Dateien den Tab verlassen.
 Einheitliche Größen stehen in `src/routes/theme.css` – dort ändern, nicht in Komponenten:
 `ueberschrift-seite`, `ueberschrift-abschnitt`, `ueberschrift-klein`, `text-hinweis`,
 `knopf-primaer`, `knopf-sekundaer`, `knopf-gefahr`, `knopf-symbol` (runder Symbolknopf mit Rand),
-`knopf-rund`, `feld`, `feld-label`, `tooltip`.
+`knopf-rund`, `feld`, `feld-label`, `tooltip`, dazu `ueberschrift-teil`, `blatt` (weiße Karte), `fenster`
+(Dialog), `reiterleiste`/`reiter`, `filterpille`, `umschalter`, `menue-eintrag`, `endsumme`.
+
+Gestaltung (gemeinsam mit der Website rechenschaft.org, Änderungen an Farben und Schrift dort mitziehen):
+
+- **Teal** führt zum nächsten Schritt, **Ocker** (`klaeren`) heißt „Entscheidung nötig“, **Rot** (`rot`)
+  „zu spät oder falsch“, **Stein** (`stein`) „erledigt“. Zustände mit `Status.svelte` (Farbe, Symbol und
+  Wort), nie nur mit Farbe.
+- Je Ansicht höchstens ein `knopf-primaer`, alles andere `knopf-sekundaer` oder im Menü. Knöpfe sagen,
+  was sie tun („Kunde speichern“).
+- Schrift Open Sans (400/600/700), Ziffern in Spalten `tabular-nums`. Keine Versaletiketten, Verläufe oder
+  Schmuckpfeile. Text mindestens 4,5:1 Kontrast, Feldränder 3:1.
+- Wortmarke nur über `Wortmarke.svelte` („rechenschaft“, klein); im Fließtext „Rechenschaft“.
 
 ## Hell / Dunkel
 

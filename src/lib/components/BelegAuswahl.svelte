@@ -122,10 +122,10 @@
 		e.currentTarget.value = '';
 	}}
 />
-<!-- nur auf Touch-Geräten; „hidden“ nicht mit inline-flex kombinieren, sonst immer sichtbar -->
+<!-- nur auf Touch-Geräten; die Anzeige aus der Knopfklasse überschreiben -->
 <button
 	type="button"
-	class="mb-2 hidden items-center gap-2 rounded-full border border-stone-300 px-4 py-2 text-sm hover:border-stone-400 hover:bg-stone-100 pointer-coarse:inline-flex"
+	class="mb-2 knopf-sekundaer hidden! pointer-coarse:inline-flex!"
 	onclick={fotografieren}>📷 Foto aufnehmen</button
 >
 <Ablagefeld
@@ -136,23 +136,23 @@
 	hinweis="PDF, JPG, PNG oder E-Rechnung (XRechnung als XML, ZUGFeRD als PDF). Mehrere möglich – bei mehrseitigen Belegen einfach weitere Seiten hinzufügen."
 	beiAuswahl={(d) => hinzufuegen(d, false)}
 />
-{#if arbeitet}<p class="mt-2 text-sm text-stone-500">Bereite Foto vor …</p>{/if}
-{#if meldung}<p class="mt-2 text-sm text-red-700">{meldung}</p>{/if}
+{#if arbeitet}<p class="mt-2 text-sm text-leise">Bereite Foto vor …</p>{/if}
+{#if meldung}<p class="mt-2 text-sm text-rot">{meldung}</p>{/if}
 {#if liste.length}
 	<ul class="mt-3 flex flex-wrap gap-3">
 		{#each liste as x, i (x)}
-			<li class="relative w-28 rounded border border-stone-200 bg-stone-50 p-1 text-xs">
+			<li class="relative w-28 rounded border border-linie bg-flaeche-2 p-1 text-klein">
 				{#if x.vorschau}
 					<img src={x.vorschau} alt="Beleg {i + 1}" class="h-28 w-full rounded object-cover" />
 				{:else}
 					<div class="flex h-28 items-center justify-center text-3xl">📄</div>
 				{/if}
 				<p class="mt-1 truncate" title={x.datei.name}>{x.datei.name}</p>
-				<p class="text-stone-500">{kb(x.datei.size)}</p>
+				<p class="text-leise">{kb(x.datei.size)}</p>
 				<button
 					type="button"
-					class="absolute -top-2 -right-2 size-6 rounded-full bg-stone-800 text-white"
-					aria-label="Entfernen"
+					class="absolute -top-2 -right-2 knopf-symbol size-7 bg-flaeche hover:border-rot hover:text-rot"
+					aria-label="{x.datei.name} entfernen"
 					onclick={() => entfernen(i)}>×</button
 				>
 			</li>

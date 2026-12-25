@@ -24,41 +24,41 @@
 
 	const eur = (x: number) => formatEuro(Math.round(x * 100));
 	const wert = (x: number) => (x ? formatBetrag(Math.round(x * 100)) : '');
-	const feld = 'mt-1 w-full rounded-md border-stone-300 text-right tabular-nums';
+	const feld = 'mt-1 feld text-right tabular-nums';
 	const prozent = (x: number) =>
 		new Intl.NumberFormat('de-DE', { style: 'percent', maximumFractionDigits: 1 }).format(x);
 </script>
 
 {#snippet betrag(name: keyof SchaetzungEingaben, label: string, hilfe = '')}
-	<label class="block text-sm font-medium text-stone-700"
+	<label class="feld-label"
 		>{label}<input
 			{name}
 			value={wert(eingaben[name] as number)}
 			inputmode="decimal"
 			placeholder="0,00"
 			class={feld}
-		/>{#if hilfe}<span class="mt-0.5 block text-xs font-normal text-stone-500">{hilfe}</span
+		/>{#if hilfe}<span class="mt-0.5 block text-klein font-normal text-leise">{hilfe}</span
 			>{/if}</label
 	>
 {/snippet}
 
 <!-- Standardmäßig zugeklappt; nach dem Speichern offen, damit das Ergebnis sichtbar bleibt -->
 <details
-	class="group rounded-lg bg-white p-4 shadow-sm md:p-6 print:break-before-page print:shadow-none"
+	class="group blatt p-4 md:p-6 print:break-before-page print:shadow-none"
 	open={Boolean(meldung)}
 >
 	<summary class="flex cursor-pointer list-none flex-wrap items-baseline gap-x-2 gap-y-1">
-		<span class="text-sm text-stone-400 transition-transform group-open:rotate-90">▸</span>
+		<span class="text-sm text-leise transition-transform group-open:rotate-90">▸</span>
 		<h2 class="ueberschrift-abschnitt">Steuerschätzung {jahr}</h2>
 		<InfoTipp
 			text="Grobe Orientierung, wie viel Steuer auf das Jahr entfällt – mit deinen weiteren Einkünften. Keine Steuerberechnung: Kinderfreibeträge, Progressionsvorbehalt (z. B. Elterngeld), Verlustvorträge und Ähnliches fehlen."
 		/>
-		<span class="ml-auto text-base font-medium text-stone-700 tabular-nums"
+		<span class="ml-auto text-base font-semibold text-stone-700 tabular-nums"
 			>{s.nachzahlung >= 0 ? 'Nachzahlung' : 'Erstattung'} ca. {eur(Math.abs(s.nachzahlung))}</span
 		>
 	</summary>
 	{#if !s.tarifGenau}
-		<p class="mt-2 rounded bg-amber-50 p-2 text-sm text-amber-900">
+		<p class="mt-2 rounded bg-klaeren-hell p-2 text-sm text-klaeren">
 			Für {jahr} ist kein Tarif hinterlegt – gerechnet wird mit dem Tarif {s.tarifJahr}.
 		</p>
 	{/if}
@@ -74,7 +74,7 @@
 		>
 			<input type="hidden" name="jahr" value={jahr} />
 			<div class="flex flex-wrap gap-6 text-sm">
-				<fieldset class="flex gap-4">
+				<fieldset class="flex flex-wrap gap-4">
 					<legend class="sr-only">Veranlagung</legend>
 					<label class="flex items-center gap-2"
 						><input
@@ -82,6 +82,7 @@
 							name="veranlagung"
 							value="einzel"
 							checked={eingaben.veranlagung === 'einzel'}
+							class="border-linie-stark"
 						/> Einzelveranlagung</label
 					>
 					<label class="flex items-center gap-2"
@@ -90,19 +91,20 @@
 							name="veranlagung"
 							value="zusammen"
 							checked={eingaben.veranlagung === 'zusammen'}
+							class="border-linie-stark"
 						/> Zusammenveranlagung (Splitting)</label
 					>
 				</fieldset>
 				<label class="flex items-center gap-2"
 					>Kirchensteuer
-					<select name="kirchensteuerSatz" class="rounded-md border-stone-300 text-sm">
+					<select name="kirchensteuerSatz" class="feld w-auto pr-9">
 						<option value="0" selected={eingaben.kirchensteuerSatz === 0}>keine</option>
 						<option value="8" selected={eingaben.kirchensteuerSatz === 8}>8 % (BY, BW)</option>
 						<option value="9" selected={eingaben.kirchensteuerSatz === 9}>9 %</option>
 					</select>
 				</label>
 			</div>
-			{#if eingaben.veranlagung === 'zusammen'}<p class="text-xs text-stone-500">
+			{#if eingaben.veranlagung === 'zusammen'}<p class="text-klein text-leise">
 					Bei Zusammenveranlagung die Beträge beider Partner zusammen eintragen.
 				</p>{/if}
 
@@ -137,7 +139,7 @@
 			</fieldset>
 			<fieldset class="grid gap-3 sm:grid-cols-3">
 				<legend class="mb-2 text-base font-semibold"
-					>Kapitalerträge <span class="text-sm font-normal text-stone-500"
+					>Kapitalerträge <span class="text-sm font-normal text-leise"
 						>(separat, Abgeltungsteuer)</span
 					></legend
 				>
@@ -145,7 +147,7 @@
 				{@render betrag('kapitalsteuerEinbehalten', 'von der Bank einbehalten', 'KapESt + Soli')}
 			</fieldset>
 			<div class="flex justify-end">
-				<button class="knopf-primaer">Speichern & neu berechnen</button>
+				<button class="knopf-sekundaer whitespace-normal">Speichern & neu berechnen</button>
 			</div>
 			{#if meldung?.fehler}<Hinweis
 					art="fehler"
@@ -153,8 +155,8 @@
 				/>{:else if meldung?.gespeichert}<Hinweis />{/if}
 		</form>
 
-		<div class="rounded-lg bg-stone-50 p-4 text-sm">
-			<table class="w-full">
+		<div class="min-w-0 overflow-x-auto rounded-lg bg-flaeche-2 p-4 text-sm">
+			<table class="w-full tabular-nums">
 				<tbody>
 					<tr
 						><td class="py-1">Gewinn Gewerbe (EÜR)</td><td class="py-1 text-right tabular-nums"
@@ -176,7 +178,7 @@
 							>{eur(-s.abzuege)}</td
 						></tr
 					>
-					<tr class="border-t border-stone-300 font-medium"
+					<tr class="border-t border-linie-stark font-semibold"
 						><td class="py-1">zu versteuerndes Einkommen</td><td
 							class="py-1 text-right tabular-nums">{eur(s.zvE)}</td
 						></tr
@@ -184,7 +186,7 @@
 					<tr
 						><td class="py-1"
 							>Einkommensteuer{#if s.anrechnungGewerbesteuer}<span
-									class="block text-xs text-stone-500"
+									class="block text-klein text-leise"
 									>nach Anrechnung GewSt {eur(s.anrechnungGewerbesteuer)}</span
 								>{/if}</td
 						><td class="py-1 text-right tabular-nums">{eur(s.einkommensteuer)}</td></tr
@@ -199,7 +201,7 @@
 								>{eur(s.kirchensteuer)}</td
 							></tr
 						>{/if}
-					<tr class="border-t border-stone-300 font-medium"
+					<tr class="border-t border-linie-stark font-semibold"
 						><td class="py-1">Steuer gesamt</td><td class="py-1 text-right tabular-nums"
 							>{eur(s.steuerGesamt)}</td
 						></tr
@@ -213,32 +215,30 @@
 						<td class="py-1"
 							>{s.nachzahlung >= 0 ? 'voraussichtl. Nachzahlung' : 'voraussichtl. Erstattung'}</td
 						>
-						<td
-							class="py-1 text-right tabular-nums {s.nachzahlung > 0
-								? 'text-red-700'
-								: 'text-teal-800'}">{eur(Math.abs(s.nachzahlung))}</td
+						<td class="py-1 text-right tabular-nums"
+							><span class="endsumme">{eur(Math.abs(s.nachzahlung))}</span></td
 						>
 					</tr>
 				</tbody>
 			</table>
-			<div class="mt-4 rounded-md bg-white p-3">
-				<p class="font-medium">Davon entfallen auf dein Gewerbe ca. {eur(s.anteilGewerbe)}</p>
-				<p class="mt-1 text-xs text-stone-500">
+			<div class="mt-4 rounded-md bg-flaeche p-3">
+				<p class="font-semibold">Davon entfallen auf dein Gewerbe ca. {eur(s.anteilGewerbe)}</p>
+				<p class="mt-1 text-klein text-leise">
 					= Mehrsteuer durch den Gewinn{s.gewerbesteuer
 						? ` inkl. Gewerbesteuer ${eur(s.gewerbesteuer)}`
 						: ''}
 					({s.gewinn > 0 ? prozent(s.anteilGewerbe / s.gewinn) : '0 %'} vom Gewinn) – so viel solltest
 					du zurücklegen. Durchschnittssteuersatz: {prozent(s.durchschnittssatz)}.
 				</p>
-				{#if !s.gewerbesteuer}<p class="mt-1 text-xs text-stone-500">
+				{#if !s.gewerbesteuer}<p class="mt-1 text-klein text-leise">
 						Gewerbesteuer: keine, Gewinn unter dem Freibetrag von 24.500 €.
 					</p>{/if}
 			</div>
 			{#if eingaben.kapitalertraege}
-				<div class="mt-3 rounded-md bg-white p-3 text-xs text-stone-600">
-					<p class="text-sm font-medium text-stone-800">Kapitalerträge (Abgeltungsteuer)</p>
+				<div class="mt-3 rounded-md bg-flaeche p-3 text-klein text-leise">
+					<p class="text-sm font-semibold text-stone-800">Kapitalerträge (Abgeltungsteuer)</p>
 					<p>
-						steuerpflichtig nach Sparer-Pauschbetrag: {eur(s.kapital.basis)} → ca. {eur(
+						steuerpflichtig nach Sparer-Pauschbetrag: {eur(s.kapital.basis)}, ca. {eur(
 							s.kapital.steuer
 						)} (25 % + Soli)
 					</p>
@@ -251,7 +251,7 @@
 			{/if}
 		</div>
 	</div>
-	<p class="mt-4 text-xs text-stone-500">
+	<p class="mt-4 text-klein text-leise">
 		Grundlagen (Stand 11/2026, ohne Gewähr): Tarif § 32a EStG {s.tarifJahr}, Solidaritätszuschlag
 		mit Freigrenze und Milderungszone, Gewerbesteuer vereinfacht (Gewerbeertrag = Gewinn, Freibetrag
 		24.500 €, Anrechnung bis 4-facher Messbetrag nach § 35 EStG), Sonderausgaben-Pauschbetrag 36/72

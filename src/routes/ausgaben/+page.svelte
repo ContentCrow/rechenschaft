@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Status from '#lib/components/Status.svelte';
 	import { resolve } from '$app/paths';
 	import { mitQuery } from '#lib/domain/query.js';
 	import Kopfzeile from '#lib/components/Kopfzeile.svelte';
@@ -18,6 +19,7 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+	const aus = $derived(page.data.ausgeblendeteSpalten?.ausgaben ?? []);
 	const auswahl = new SvelteSet<number>();
 	const sortiert = $derived.by(() => {
 		const { sort, richtung } = sortierungAus(page.url.searchParams);
@@ -36,23 +38,20 @@
 
 <Kopfzeile titel="Ausgaben">
 	{#snippet aktionen()}
-		<a
-			href={resolve('/ausgaben/neu')}
-			class="flex items-center gap-2 rounded-full bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 max-sm:px-2.5"
-			><Icon name="plus" klasse="size-4" /><span class="max-sm:sr-only">Ausgabe erfassen</span></a
+		<a href={resolve('/ausgaben/neu')} class="knopf-primaer"
+			><Icon name="plus" klasse="size-4" /><span>Ausgabe erfassen</span></a
 		>
 	{/snippet}
 </Kopfzeile>
 
-<main class="space-y-4 p-3 md:p-6">
+<main class="space-y-3 p-3 md:px-6 md:py-4">
 	<div class="flex flex-wrap items-center gap-4">
-		<nav class="flex gap-1 rounded-full bg-white p-1 shadow-sm">
+		<nav class="flex flex-wrap gap-1" aria-label="Filter">
 			{#each tabs as [wert, label] (wert)}
 				<a
 					href={link(wert)}
-					class="rounded-full px-4 py-1.5 text-sm {data.filter === wert
-						? 'bg-teal-700 text-white'
-						: 'text-stone-600 hover:bg-stone-100'}">{label}</a
+					class="filterpille"
+					aria-current={data.filter === wert ? 'page' : undefined}>{label}</a
 				>
 			{/each}
 		</nav>
@@ -69,14 +68,14 @@
 			<select
 				name="jahr"
 				aria-label="Jahr"
-				class="rounded-md border-stone-300 text-sm"
+				class="feld w-auto pr-9"
 				onchange={(e) => e.currentTarget.form?.requestSubmit()}
 			>
 				<option value="">Alle Jahre</option>
 				{#each data.jahre as j (j)}<option value={j} selected={data.jahr === j}>{j}</option>{/each}
 			</select>
 		</form>
-		<span class="text-sm text-stone-500">{data.ausgaben.length} Ausgaben</span>
+		<span class="text-sm text-leise">{data.ausgaben.length} Ausgaben</span>
 		<Suchfeld platzhalter="Nr., Empfänger, Beschreibung, Bemerkung" />
 	</div>
 
@@ -109,7 +108,7 @@
 	/>
 	<ul class="space-y-2 md:hidden" aria-label="Ausgaben">
 		{#each sortiert as a (a.id)}
-			<li class="flex items-start gap-3 rounded-lg bg-white p-3 shadow-sm">
+			<li class="flex items-start gap-3 blatt p-3">
 				<AuswahlZeile {auswahl} id={a.id} name={a.nummer} />
 				<a href={resolve(`ausgaben/${a.id}${data.query}`)} class="min-w-0 flex-1">
 					<span class="flex items-start gap-2">
@@ -120,24 +119,25 @@
 							>{formatEuro(a.betragBruttoCent)}</span
 						>
 					</span>
-					{#if a.empfaenger && a.beschreibung}<span class="block truncate text-sm text-stone-600"
+					{#if a.empfaenger && a.beschreibung}<span class="block truncate text-sm text-leise"
 							>{a.beschreibung}</span
 						>{/if}
 					<span
-						class="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-stone-500 tabular-nums"
+						class="mt-0.5 flex flex-wrap items-center gap-x-3 text-klein text-leise tabular-nums"
 					>
 						<span>Nr. {a.nummer}</span>
 						<span>{formatDatum(a.belegdatum)}</span>
-						{#if a.zahlungsdatum}<span>bezahlt {formatDatum(a.zahlungsdatum)}</span>{:else}<span
-								class="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">offen</span
-							>{/if}
+						{#if a.zahlungsdatum}<span>bezahlt {formatDatum(a.zahlungsdatum)}</span>{:else}<Status
+								text="Offen"
+								status={['laeuft', 'ring']}
+							/>{/if}
 						{#if a.belege}<span class="ml-auto" title="{a.belege} Beleg(e)">📎 {a.belege}</span
 							>{/if}
 					</span>
 				</a>
 			</li>
 		{:else}
-			<li class="rounded-lg bg-white p-6 text-center text-sm text-stone-500">
+			<li class="blatt p-6 text-center text-sm text-leise">
 				Keine Ausgaben gefunden. <a
 					href={resolve('/einstellungen/import')}
 					class="text-teal-700 underline">Aus der EÜR-Tabelle importieren</a
@@ -146,58 +146,56 @@
 		{/each}
 	</ul>
 	<!-- relative: hält die nur vorgelesenen Beschriftungen im Scrollbereich der Tabelle -->
-	<div class="relative hidden overflow-x-auto rounded-lg bg-white shadow-sm md:block">
+	<div class="relative hidden max-h-[70dvh] scroll-py-12 overflow-auto blatt md:block">
 		<SpaltenStil tabelle="ausgaben" />
-		<table class="w-full text-left text-sm" data-tabelle="ausgaben">
-			<thead class="border-b border-stone-200 text-stone-500">
+		<table class="kontotabelle" data-tabelle="ausgaben">
+			<thead class="sticky top-0 z-10">
 				<tr>
-					<th class="w-10 px-3 py-3"><AuswahlAlle {auswahl} ids={sortiert.map((a) => a.id)} /></th>
+					<th class="w-10"><AuswahlAlle {auswahl} ids={sortiert.map((a) => a.id)} /></th>
 					<SortKopf spalte="nummer" label="Nr." />
 					<SortKopf spalte="empfaenger" label="Empfänger / Beschreibung" />
 					<SortKopf spalte="belegdatum" label="Belegdatum" />
 					<SortKopf spalte="zahlungsdatum" label="Zahlungsdatum" />
 					<SortKopf spalte="bemerkung" label="Bemerkung" />
 					<SortKopf spalte="ust" label="USt" rechts />
-					<SortKopf spalte="brutto" label="Brutto" rechts zusatz="Σ {formatEuro(data.summe)}" />
-					<th class="px-2 py-3"><span class="sr-only">Belege</span></th>
+					<SortKopf spalte="brutto" label="Brutto" rechts />
+					<th><span class="sr-only">Belege</span></th>
 				</tr>
 			</thead>
 			<tbody>
 				{#each sortiert as a (a.id)}
 					<tr
-						class="cursor-pointer border-b border-stone-100 last:border-0 hover:bg-stone-50"
+						class="cursor-pointer focus-within:bg-teal-50 hover:bg-flaeche-2"
 						onclick={() => (location.href = `/ausgaben/${a.id}${data.query}`)}
 					>
-						<td class="w-10 px-3 py-3"><AuswahlZeile {auswahl} id={a.id} name={a.nummer} /></td>
-						<td class="px-4 py-3 tabular-nums">{a.nummer}</td>
-						<td class="px-4 py-3"
+						<td class="w-10"><AuswahlZeile {auswahl} id={a.id} name={a.nummer} /></td>
+						<td>{a.nummer}</td>
+						<td
 							><a
 								href={resolve(`ausgaben/${a.id}${data.query}`)}
-								class="font-medium hover:underline">{a.empfaenger || a.beschreibung || '–'}</a
-							>{#if a.empfaenger && a.beschreibung}<span class="block text-xs text-stone-500"
+								class="font-semibold hover:text-teal-800 hover:underline"
+								>{a.empfaenger || a.beschreibung || '–'}</a
+							>{#if a.empfaenger && a.beschreibung}<span class="block text-klein text-leise"
 									>{a.beschreibung}</span
 								>{/if}</td
 						>
-						<td class="px-4 py-3 whitespace-nowrap tabular-nums">{formatDatum(a.belegdatum)}</td>
-						<td class="px-4 py-3 whitespace-nowrap tabular-nums"
-							>{#if a.zahlungsdatum}{formatDatum(a.zahlungsdatum)}{:else}<span
-									class="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">offen</span
-								>{/if}</td
+						<td class="whitespace-nowrap">{formatDatum(a.belegdatum)}</td>
+						<td class="whitespace-nowrap"
+							>{#if a.zahlungsdatum}{formatDatum(a.zahlungsdatum)}{:else}<Status
+									text="Offen"
+									status={['laeuft', 'ring']}
+								/>{/if}</td
 						>
-						<td class="px-4 py-3 text-stone-500">{a.bemerkung}</td>
-						<td class="px-4 py-3 text-right whitespace-nowrap text-stone-500"
+						<td class="text-leise">{a.bemerkung}</td>
+						<td class="text-right whitespace-nowrap text-leise"
 							>{formatProzent(a.steuersatzHundertstel)}</td
 						>
-						<td class="px-4 py-3 text-right whitespace-nowrap tabular-nums"
-							>{formatEuro(a.betragBruttoCent)}</td
-						>
-						<td class="px-2 py-3 text-stone-400" title="{a.belege} Beleg(e)"
-							>{a.belege ? '📎' : ''}</td
-						>
+						<td class="text-right whitespace-nowrap">{formatEuro(a.betragBruttoCent)}</td>
+						<td class="text-leise" title="{a.belege} Beleg(e)">{a.belege ? '📎' : ''}</td>
 					</tr>
 				{:else}
 					<tr
-						><td colspan="9" class="px-4 py-10 text-center text-stone-500"
+						><td colspan="9" class="px-4 py-10 text-center text-leise"
 							>Keine Ausgaben gefunden. <a
 								href={resolve('/einstellungen/import')}
 								class="text-teal-700 underline">Aus der EÜR-Tabelle importieren</a
@@ -206,6 +204,14 @@
 					>
 				{/each}
 			</tbody>
+			{#if sortiert.length && !aus.includes('brutto')}<tfoot class="sticky bottom-0 bg-flaeche"
+					><tr
+						><td></td><td class="whitespace-nowrap">Summe</td><td></td><td></td><td></td><td
+						></td><td></td><td class="text-right whitespace-nowrap"
+							><span class="endsumme">{formatEuro(data.summe)}</span></td
+						><td></td></tr
+					></tfoot
+				>{/if}
 		</table>
 	</div>
 </main>

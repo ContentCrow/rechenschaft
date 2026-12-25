@@ -55,112 +55,127 @@
 		}
 		return gruppen;
 	});
-	const feld = 'h-9 rounded-md border-stone-300 text-sm';
+	const feld = 'feld w-auto';
 </script>
 
 {#each monate as m (m.schluessel)}
-	<section class="rounded-lg bg-white p-4 shadow-sm md:p-6">
-		<h3 class="flex flex-wrap items-baseline gap-x-3 text-lg font-semibold">
+	<section class="min-w-0">
+		<h3 class="flex flex-wrap items-baseline gap-x-3 ueberschrift-teil">
 			{m.titel}
-			<span class="ml-auto text-sm font-normal text-stone-600 tabular-nums"
+			<span class="ml-auto text-sm font-normal text-leise tabular-nums"
 				>Σ {formatDauer(m.erfasst)} erfasst{#if m.zaehlend !== m.erfasst}
 					· {formatDauer(m.zaehlend)} abgerechnet{/if}</span
 			>
 		</h3>
-		<ul class="mt-2 divide-y divide-stone-100 text-sm">
-			{#each m.liste as z (z.id)}
-				<li class="py-2">
-					{#if bearbeiten === z.id}
-						<form
-							method="POST"
-							action={aktion('zeitSpeichern')}
-							use:enhance={() =>
-								async ({ update, result }) => {
-									await update({ reset: false });
-									if (result.type === 'success') bearbeiten = null;
-								}}
-							class="flex flex-wrap items-center gap-2"
+		<div class="mt-2 overflow-x-auto blatt">
+			<table class="kontotabelle max-lg:block">
+				<thead class="max-lg:sr-only"
+					><tr
+						><th>Datum</th><th>{mitKunde ? 'Kunde und Tätigkeit' : 'Tätigkeit'}</th><th
+							class="text-right">Zeit (Std.)</th
+						><th class="text-right">Abgerechnet</th><th class="text-right">Aktionen</th></tr
+					></thead
+				>
+				<tbody class="max-lg:block">
+					{#each m.liste as z (z.id)}
+						<tr
+							class="hover:bg-flaeche-2 max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:border-b max-lg:border-linie max-lg:py-2 max-lg:*:h-auto! max-lg:*:border-none! max-lg:last:border-b-0"
 						>
-							<input type="hidden" name="id" value={z.id} />
-							<input type="hidden" name="kundeId" value={z.kundeId ?? ''} />
-							<input
-								type="date"
-								name="datum"
-								value={z.datum}
-								required
-								aria-label="Datum"
-								class={feld}
-							/>
-							<input
-								name="beschreibung"
-								value={z.beschreibung}
-								aria-label="Wofür"
-								class="{feld} min-w-0 flex-1 basis-48"
-							/>
-							<input
-								name="zeit"
-								value={formatDauer(z.minuten)}
-								required
-								aria-label="Zeit"
-								class="{feld} w-20 text-right tabular-nums"
-							/>
-							<input
-								name="abgerechnet"
-								value={formatDauer(z.abgerechnetMinuten)}
-								aria-label="Abgerechnete Zeit"
-								placeholder="= Zeit"
-								class="{feld} w-20 text-right tabular-nums"
-							/>
-							<button class="rounded-full bg-teal-700 px-4 py-1.5 text-white">Speichern</button>
-							<button type="button" class="text-stone-600" onclick={() => (bearbeiten = null)}
-								>Abbrechen</button
-							>
-							{#if fehler && fehler.zeitId === z.id}<p class="w-full text-red-700">
-									{fehler.text}
-								</p>{/if}
-						</form>
-					{:else}
-						<div class="flex items-baseline gap-3">
-							<span class="w-20 shrink-0 text-stone-500 tabular-nums">{formatDatum(z.datum)}</span>
-							<div class="min-w-0 flex-1">
-								{#if mitKunde}<span class="font-medium">{z.kundeName || 'ohne Kunde'}</span
-									>{#if z.beschreibung}<span class="text-stone-600"> – </span>{/if}{/if}<span
-									class="text-stone-700">{z.beschreibung}</span
-								>
-							</div>
-							<span class="whitespace-nowrap tabular-nums"
-								>{formatDauer(
-									z.minuten
-								)}{#if z.abgerechnetMinuten !== null && z.abgerechnetMinuten !== z.minuten}<span
-										class="ml-1 text-xs text-stone-500"
-										title="abgerechnet">({formatDauer(z.abgerechnetMinuten)})</span
-									>{/if}</span
-							>
-							<span class="flex shrink-0 gap-2 text-xs">
-								<button
-									type="button"
-									class="text-teal-700 hover:underline"
-									onclick={() => (bearbeiten = z.id)}>Bearbeiten</button
-								>
-								<form
-									method="POST"
-									action={aktion('zeitLoeschen')}
-									use:enhance={mitBestaetigung('Eintrag löschen?')}
-								>
-									<input type="hidden" name="id" value={z.id} /><button
-										class="flex size-7 items-center justify-center rounded-full bg-white text-xs text-stone-500 shadow-md ring-1 ring-stone-200 hover:text-red-700 hover:shadow-lg"
-										aria-label="Eintrag löschen">✕</button
+							{#if bearbeiten === z.id}<td colspan="5" class="py-2">
+									<form
+										method="POST"
+										action={aktion('zeitSpeichern')}
+										use:enhance={() =>
+											async ({ update, result }) => {
+												await update({ reset: false });
+												if (result.type === 'success') bearbeiten = null;
+											}}
+										class="flex flex-wrap items-center gap-2"
 									>
-								</form>
-							</span>
-						</div>
-					{/if}
-				</li>
-			{/each}
-		</ul>
+										<input type="hidden" name="id" value={z.id} />
+										<input type="hidden" name="kundeId" value={z.kundeId ?? ''} />
+										<input
+											type="date"
+											name="datum"
+											value={z.datum}
+											required
+											aria-label="Datum"
+											class={feld}
+										/>
+										<input
+											name="beschreibung"
+											value={z.beschreibung}
+											aria-label="Wofür"
+											class="{feld} min-w-0 flex-1 basis-48"
+										/>
+										<input
+											name="zeit"
+											value={formatDauer(z.minuten)}
+											required
+											aria-label="Zeit"
+											class="{feld} w-20 text-right tabular-nums"
+										/>
+										<input
+											name="abgerechnet"
+											value={formatDauer(z.abgerechnetMinuten)}
+											aria-label="Abgerechnete Zeit"
+											placeholder="= Zeit"
+											class="{feld} w-20 text-right tabular-nums"
+										/>
+										<button class="knopf-sekundaer">Zeit speichern</button>
+										<button
+											type="button"
+											class="knopf-sekundaer"
+											onclick={() => (bearbeiten = null)}>Abbrechen</button
+										>
+										{#if fehler && fehler.zeitId === z.id}<p class="w-full text-rot">
+												{fehler.text}
+											</p>{/if}
+									</form></td
+								>{:else}
+								<td class="whitespace-nowrap text-leise">{formatDatum(z.datum)}</td><td
+									class="wrap-anywhere max-lg:w-full"
+								>
+									{#if mitKunde}<span class="font-medium">{z.kundeName || 'ohne Kunde'}</span
+										>{#if z.beschreibung}<span class="mx-1 text-leise">–</span>{/if}{/if}<span
+										class="text-stone-700">{z.beschreibung}</span
+									>
+								</td>
+								<td class="text-right whitespace-nowrap"
+									><span class="mr-1 text-hinweis lg:hidden">Zeit</span>{formatDauer(z.minuten)}</td
+								>
+								<td class="text-right whitespace-nowrap"
+									>{#if z.abgerechnetMinuten !== null && z.abgerechnetMinuten !== z.minuten}<span
+											class="mr-1 text-hinweis lg:hidden">Abgerechnet</span
+										>{formatDauer(z.abgerechnetMinuten)}{:else}<span class="max-lg:hidden"
+											>{formatDauer(z.minuten)}</span
+										>{/if}</td
+								>
+								<td class="max-lg:ml-auto"
+									><div class="flex items-center justify-end gap-3 text-klein">
+										<button
+											type="button"
+											class="text-teal-800 hover:underline"
+											onclick={() => (bearbeiten = z.id)}>Bearbeiten</button
+										>
+										<form
+											method="POST"
+											action={aktion('zeitLoeschen')}
+											use:enhance={mitBestaetigung('Eintrag löschen?')}
+										>
+											<input type="hidden" name="id" value={z.id} /><button
+												class="knopf-symbol size-7 text-klein hover:border-rot hover:bg-rot-hell hover:text-rot"
+												aria-label="Eintrag löschen">✕</button
+											>
+										</form>
+									</div></td
+								>{/if}</tr
+						>
+					{/each}
+				</tbody>
+			</table>
+		</div>
 	</section>
 {:else}
-	<p class="rounded-lg bg-white p-6 text-center text-sm text-stone-500 shadow-sm">
-		Noch keine Zeiten erfasst.
-	</p>
+	<p class="blatt p-6 text-center text-sm text-leise">Noch keine Zeiten erfasst.</p>
 {/each}

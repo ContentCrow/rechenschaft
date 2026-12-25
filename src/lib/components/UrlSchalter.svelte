@@ -10,7 +10,12 @@
 	}
 </script>
 
-<label class="flex items-center gap-2 text-sm text-stone-600">
-	<input type="checkbox" checked={an} onchange={umschalten} class="rounded border-stone-300" />
+<label class="inline-flex min-h-9 cursor-pointer items-center gap-2 text-sm text-leise">
+	<input
+		type="checkbox"
+		checked={an}
+		onchange={umschalten}
+		class="shrink-0 rounded border-linie-stark"
+	/>
 	{label}
 </label>

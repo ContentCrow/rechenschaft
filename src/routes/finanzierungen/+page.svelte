@@ -21,6 +21,7 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+	const aus = $derived(page.data.ausgeblendeteSpalten?.finanzierungen ?? []);
 	const auswahl = new SvelteSet<number>();
 	const sortiert = $derived.by(() => {
 		const { sort, richtung } = sortierungAus(page.url.searchParams);
@@ -32,10 +33,8 @@
 <svelte:head><title>Finanzierungen · Rechenschaft</title></svelte:head>
 <Kopfzeile titel="Finanzierungen">
 	{#snippet aktionen()}
-		<a
-			href={resolve('/finanzierungen/neu')}
-			class="flex items-center gap-2 rounded-full bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 max-sm:px-2.5"
-			><Icon name="plus" klasse="size-4" /><span class="max-sm:sr-only">Erfassen</span></a
+		<a href={resolve('/finanzierungen/neu')} class="knopf-primaer"
+			><Icon name="plus" klasse="size-4" /><span>Finanzierung erfassen</span></a
 		>
 	{/snippet}
 </Kopfzeile>
@@ -45,7 +44,7 @@
 		{ href: '/anlagen', label: 'Anlagen & Abschreibungen', modul: 'anlagen' }
 	]}
 />
-<main class="space-y-4 p-3 md:p-6">
+<main class="space-y-3 p-3 md:px-6 md:py-4">
 	<div class="flex flex-wrap items-center gap-4">
 		<UrlAuswahl name="jahr" optionen={data.jahre} leer="Alle Jahre" label="Jahr" />
 		<InfoTipp
@@ -79,18 +78,14 @@
 	<ul class="space-y-2 md:hidden" aria-label="Finanzierungen">
 		{#each sortiert as f (f.id)}
 			{@const b = vorzeichenBetrag(f.art, f.betragCent)}
-			<li class="flex items-start gap-3 rounded-lg bg-white p-3 shadow-sm">
+			<li class="flex items-start gap-3 blatt p-3">
 				<AuswahlZeile {auswahl} id={f.id} name={f.datum} />
 				<a href={resolve(`finanzierungen/${f.id}${page.url.search}`)} class="min-w-0 flex-1">
 					<span class="flex items-start gap-2">
 						<span class="min-w-0 flex-1 font-medium">{FINANZIERUNGSARTEN[f.art].titel}</span>
-						<span
-							class="font-medium whitespace-nowrap tabular-nums {b < 0
-								? 'text-red-700'
-								: 'text-teal-800'}">{formatEuro(b)}</span
-						>
+						<span class="font-medium whitespace-nowrap tabular-nums">{formatEuro(b)}</span>
 					</span>
-					<span class="mt-0.5 block truncate text-xs text-stone-500"
+					<span class="mt-0.5 block truncate text-klein text-leise"
 						>{formatDatum(f.datum)}{f.beschreibung ? ` · ${f.beschreibung}` : ''}{f.belege
 							? ' · 📎'
 							: ''}</span
@@ -98,7 +93,7 @@
 				</a>
 			</li>
 		{:else}
-			<li class="rounded-lg bg-white p-6 text-center text-sm text-stone-500">
+			<li class="blatt p-6 text-center text-sm text-leise">
 				Noch nichts erfasst. <a
 					href={resolve('/einstellungen/import')}
 					class="text-teal-700 underline">Aus der EÜR-Tabelle importieren</a
@@ -106,42 +101,40 @@
 			</li>
 		{/each}
 	</ul>
-	<div class="relative hidden overflow-x-auto rounded-lg bg-white shadow-sm md:block">
+	<div class="relative hidden max-h-[70dvh] scroll-py-12 overflow-auto blatt md:block">
 		<SpaltenStil tabelle="finanzierungen" />
-		<table class="w-full text-left text-sm" data-tabelle="finanzierungen">
-			<thead class="border-b border-stone-200 text-stone-500">
+		<table class="kontotabelle" data-tabelle="finanzierungen">
+			<thead class="sticky top-0 z-10">
 				<tr>
-					<th class="w-10 px-3 py-3"><AuswahlAlle {auswahl} ids={sortiert.map((f) => f.id)} /></th>
+					<th class="w-10"><AuswahlAlle {auswahl} ids={sortiert.map((f) => f.id)} /></th>
 					<SortKopf spalte="datum" label="Datum" />
 					<SortKopf spalte="art" label="Art" />
 					<SortKopf spalte="beschreibung" label="Beschreibung" />
-					<SortKopf spalte="betrag" label="Betrag" rechts zusatz="Saldo {formatEuro(summe)}" />
-					<th class="px-2 py-3"><span class="sr-only">Belege</span></th>
+					<SortKopf spalte="betrag" label="Betrag" rechts />
+					<th><span class="sr-only">Belege</span></th>
 				</tr>
 			</thead>
 			<tbody>
 				{#each sortiert as f (f.id)}
 					{@const b = vorzeichenBetrag(f.art, f.betragCent)}
 					<tr
-						class="cursor-pointer border-b border-stone-100 last:border-0 hover:bg-stone-50"
+						class="cursor-pointer focus-within:bg-teal-50 hover:bg-flaeche-2"
 						onclick={() => (location.href = `/finanzierungen/${f.id}${page.url.search}`)}
 					>
-						<td class="w-10 px-3 py-3"><AuswahlZeile {auswahl} id={f.id} name={f.datum} /></td>
-						<td class="px-4 py-3 whitespace-nowrap tabular-nums"
+						<td class="w-10"><AuswahlZeile {auswahl} id={f.id} name={f.datum} /></td>
+						<td class="whitespace-nowrap"
 							><a href={resolve(`finanzierungen/${f.id}${page.url.search}`)} class="hover:underline"
 								>{formatDatum(f.datum)}</a
 							></td
 						>
-						<td class="px-4 py-3">{FINANZIERUNGSARTEN[f.art].titel}</td>
-						<td class="px-4 py-3 text-stone-500">{f.beschreibung}</td>
-						<td class="px-4 py-3 text-right tabular-nums {b < 0 ? 'text-red-700' : 'text-teal-800'}"
-							>{formatEuro(b)}</td
-						>
-						<td class="px-2 py-3 text-stone-400">{f.belege ? '📎' : ''}</td>
+						<td>{FINANZIERUNGSARTEN[f.art].titel}</td>
+						<td class="text-leise">{f.beschreibung}</td>
+						<td class="text-right whitespace-nowrap">{formatEuro(b)}</td>
+						<td class="text-leise">{f.belege ? '📎' : ''}</td>
 					</tr>
 				{:else}
 					<tr
-						><td colspan="6" class="px-4 py-10 text-center text-stone-500"
+						><td colspan="6" class="px-4 py-10 text-center text-leise"
 							>Noch nichts erfasst. <a
 								href={resolve('/einstellungen/import')}
 								class="text-teal-700 underline">Aus der EÜR-Tabelle importieren</a
@@ -150,6 +143,14 @@
 					>
 				{/each}
 			</tbody>
+			{#if sortiert.length && !aus.includes('betrag')}<tfoot class="sticky bottom-0 bg-flaeche"
+					><tr
+						><td></td><td class="whitespace-nowrap">Saldo</td><td></td><td></td><td
+							class="text-right whitespace-nowrap"
+							><span class="endsumme">{formatEuro(summe)}</span></td
+						><td></td></tr
+					></tfoot
+				>{/if}
 		</table>
 	</div>
 </main>

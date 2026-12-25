@@ -9,7 +9,7 @@
 	let loeschen: GefahrDialog | undefined = $state();
 	const fehlerFuer = (b: string) =>
 		form && 'bereich' in form && form.bereich === b ? String(form.fehler) : null;
-	const karte = 'rounded-lg bg-white p-4 shadow-sm md:p-6';
+	const karte = 'blatt p-4 md:p-6';
 
 	// Nach einem Fehler den passenden Dialog wieder öffnen
 	$effect(() => {
@@ -27,12 +27,12 @@
 	</p>
 {/snippet}
 
-<div class="mx-auto max-w-3xl space-y-6">
+<div class="max-w-3xl space-y-6">
 	<AnwendungsPasswort />
 
 	<section class={karte}>
 		<h2 class="ueberschrift-abschnitt">Zuerst exportieren</h2>
-		<p class="mt-2 text-sm text-stone-600">
+		<p class="mt-2 text-sm text-leise">
 			Bevor du Daten zurücksetzt oder alles löschst: Der <strong>Rechenschaft-Export</strong> enthält
 			alle Daten, Einstellungen und Dokumente als ZIP und lässt sich in eine neue Instanz einspielen.
 			Für das Finanzamt gelten Aufbewahrungsfristen (in der Regel 8–10 Jahre) – Rechnungen und Belege
@@ -43,35 +43,35 @@
 		>
 	</section>
 
-	<section class="{karte} border border-red-200">
+	<section class="{karte} border-l-4 border-l-rot">
 		<h2 class="ueberschrift-abschnitt">Daten zurücksetzen</h2>
-		<p class="mt-2 text-sm text-stone-600">
+		<p class="mt-2 text-sm text-leise">
 			Löscht <strong>alle Daten und Dokumente</strong> deiner Firma: Kunden, Artikel, Rechnungen, Angebote,
 			Ausgaben, Anlagen, Finanzierungen, Notizen, To-dos, Zeiten, Belege, Logo und Unterschrift, dazu
 			Firmenangaben, Bankdaten, Nummernkreise, Vorlage, Texte und Einstellungen. Danach ist die Firma
 			wie neu eingerichtet. Auch der Papierkorb und ein Bestand, der vor einer Wiederherstellung aufgehoben
 			wurde, werden gelöscht.
 		</p>
-		<p class="mt-2 text-sm text-stone-600">
+		<p class="mt-2 text-sm text-leise">
 			<strong>Bleibt erhalten:</strong> die Einrichtung ({data.email}), das Anwendungspasswort und
 			die eingerichtete Datensicherung.
 		</p>
 		<button
 			type="button"
-			class="mt-4 knopf-gefahr border border-red-300"
+			class="mt-4 knopf-gefahr border border-rot"
 			onclick={() => zuruecksetzen?.oeffnen()}>Daten zurücksetzen …</button
 		>
 	</section>
 
-	<section class="{karte} border border-red-200">
+	<section class="{karte} border-l-4 border-l-rot">
 		<h2 class="ueberschrift-abschnitt">Alles löschen</h2>
-		<p class="mt-2 text-sm text-stone-600">
+		<p class="mt-2 text-sm text-leise">
 			Löscht alles wie beim Zurücksetzen, dazu die Einrichtung selbst sowie Ziele, Zugangsdaten und
 			Passwort der Datensicherung. Die Archive an den Zielen bleiben, öffnen lassen sie sich dann
 			nur noch mit dem Notfallblatt. Rechenschaft startet danach wieder mit der Einrichtung, als
 			wäre es neu installiert.
 		</p>
-		<button type="button" class="mt-4 knopf bg-gefahr" onclick={() => loeschen?.oeffnen()}
+		<button type="button" class="mt-4 knopf-gefahr border-rot" onclick={() => loeschen?.oeffnen()}
 			>Alles löschen …</button
 		>
 	</section>

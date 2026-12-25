@@ -28,16 +28,13 @@
 
 <Kopfzeile titel="Artikel">
 	{#snippet aktionen()}
-		<a
-			href={resolve('/artikel/neu')}
-			class="flex items-center gap-2 rounded-full bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 max-sm:px-2.5"
-		>
-			<Icon name="plus" klasse="size-4" /><span class="max-sm:sr-only">Artikel anlegen</span>
+		<a href={resolve('/artikel/neu')} class="knopf-primaer">
+			<Icon name="plus" klasse="size-4" /><span>Artikel anlegen</span>
 		</a>
 	{/snippet}
 </Kopfzeile>
 
-<main class="space-y-4 p-3 md:p-6">
+<main class="space-y-3 p-3 md:px-6 md:py-4">
 	<div class="flex flex-wrap items-center gap-4">
 		<UrlSchalter name="archiv" label="Archivierte anzeigen" />
 
@@ -76,7 +73,7 @@
 	/>
 	<ul class="space-y-2 md:hidden" aria-label="Artikel">
 		{#each sortiert as a (a.id)}
-			<li class="flex items-start gap-3 rounded-lg bg-white p-3 shadow-sm">
+			<li class="flex items-start gap-3 blatt p-3">
 				<AuswahlZeile {auswahl} id={a.id} name={a.bezeichnung} />
 				<a href={resolve(`artikel/${a.id}${data.query}`)} class="min-w-0 flex-1">
 					<span class="flex items-start gap-2">
@@ -89,7 +86,7 @@
 							)}</span
 						>
 					</span>
-					<span class="mt-0.5 block text-xs text-stone-500 tabular-nums"
+					<span class="mt-0.5 block text-klein text-leise tabular-nums"
 						>Nr. {a.nummer}{a.einheit ? ` · je ${a.einheit}` : ''}{data.kleinunternehmer
 							? ''
 							: ` · netto ${formatEuro(a.preisNettoCent)}`}</span
@@ -97,53 +94,44 @@
 				</a>
 			</li>
 		{:else}
-			<li class="rounded-lg bg-white p-6 text-center text-sm text-stone-500">
-				Noch keine Artikel.
-			</li>
+			<li class="blatt p-6 text-center text-sm text-leise">Noch keine Artikel.</li>
 		{/each}
 	</ul>
-	<div class="relative hidden overflow-x-auto rounded-lg bg-white shadow-sm md:block">
+	<div class="relative hidden max-h-[70dvh] scroll-py-12 overflow-auto blatt md:block">
 		<SpaltenStil tabelle="artikel" />
-		<table class="w-full text-left text-sm" data-tabelle="artikel">
-			<thead class="border-b border-stone-200 text-stone-500">
+		<table class="kontotabelle" data-tabelle="artikel">
+			<thead class="sticky top-0 z-10">
 				<tr>
-					<th class="w-10 px-3 py-3"><AuswahlAlle {auswahl} ids={sortiert.map((a) => a.id)} /></th>
+					<th class="w-10"><AuswahlAlle {auswahl} ids={sortiert.map((a) => a.id)} /></th>
 					<SortKopf spalte="nummer" label="Nr." />
 					<SortKopf spalte="bezeichnung" label="Bezeichnung" />
 					<SortKopf spalte="einheit" label="Einheit" />
 					<SortKopf spalte="preis" label={data.kleinunternehmer ? 'Preis' : 'Netto'} rechts />
-					{#if !data.kleinunternehmer}<th class="px-4 py-3 text-right font-medium whitespace-nowrap"
-							>Brutto</th
-						>{/if}
+					{#if !data.kleinunternehmer}<th class="text-right whitespace-nowrap">Brutto</th>{/if}
 				</tr>
 			</thead>
 			<tbody>
 				{#each sortiert as a (a.id)}
 					<tr
-						class="cursor-pointer border-b border-stone-100 last:border-0 hover:bg-stone-50"
+						class="cursor-pointer focus-within:bg-teal-50 hover:bg-flaeche-2"
 						onclick={() => (location.href = `/artikel/${a.id}${data.query}`)}
 					>
-						<td class="w-10 px-3 py-3"><AuswahlZeile {auswahl} id={a.id} name={a.bezeichnung} /></td
-						>
-						<td class="px-4 py-3 whitespace-nowrap tabular-nums">{a.nummer}</td>
-						<td class="px-4 py-3"
-							><a href={resolve(`artikel/${a.id}${data.query}`)} class="font-medium hover:underline"
-								>{a.bezeichnung}</a
+						<td class="w-10"><AuswahlZeile {auswahl} id={a.id} name={a.bezeichnung} /></td>
+						<td class="whitespace-nowrap">{a.nummer}</td>
+						<td
+							><a
+								href={resolve(`artikel/${a.id}${data.query}`)}
+								class="font-semibold hover:text-teal-800 hover:underline">{a.bezeichnung}</a
 							></td
 						>
-						<td class="px-4 py-3">{a.einheit}</td>
-						<td class="px-4 py-3 text-right whitespace-nowrap tabular-nums"
-							>{formatEuro(a.preisNettoCent)}</td
-						>
-						{#if !data.kleinunternehmer}<td
-								class="px-4 py-3 text-right whitespace-nowrap tabular-nums"
+						<td>{a.einheit}</td>
+						<td class="text-right whitespace-nowrap">{formatEuro(a.preisNettoCent)}</td>
+						{#if !data.kleinunternehmer}<td class="text-right whitespace-nowrap"
 								>{formatEuro(bruttoAusNettoCent(a.preisNettoCent, a.steuersatzHundertstel))}</td
 							>{/if}
 					</tr>
 				{:else}
-					<tr
-						><td colspan="6" class="px-4 py-10 text-center text-stone-500">Noch keine Artikel.</td
-						></tr
+					<tr><td colspan="6" class="px-4 py-10 text-center text-leise">Noch keine Artikel.</td></tr
 					>
 				{/each}
 			</tbody>

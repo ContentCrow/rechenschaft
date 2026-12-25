@@ -8,12 +8,14 @@
 
 	/** Schnellerfassung einer Zeit (Datum, Kunde, wofür, Zeit, abgerechnete Zeit). */
 	let {
+		sekundaer = false,
 		kunden = [],
 		kundeId = null,
 		vorbelegt = null,
 		fehler = null,
 		titel = 'Zeit erfassen'
 	}: {
+		sekundaer?: boolean;
 		kunden?: { id: number; name: string; nummer: string }[];
 		/** Fester Kunde (Kundenansicht); null = im Formular wählen. */
 		kundeId?: number | null;
@@ -29,8 +31,8 @@
 	let zeit = $state('');
 	let abgerechnet = $state('');
 	let gespeichert = $state(false);
-	const feld = 'mt-1 h-10 w-full rounded-md border-stone-300 text-sm';
-	const label = 'block text-sm font-medium text-stone-700';
+	const feld = 'mt-1 feld';
+	const label = 'feld-label';
 </script>
 
 <form
@@ -48,9 +50,9 @@
 				setTimeout(() => (gespeichert = false), 2500);
 			}
 		}}
-	class="rounded-lg bg-white p-4 shadow-sm md:p-6"
+	class="blatt p-4 md:p-5"
 >
-	<h2 class="ueberschrift-abschnitt">
+	<h2 class="ueberschrift-teil">
 		{titel}
 		<InfoTipp
 			text="Zeit als 1:30 oder 1,5 eingeben. „Abgerechnet“ leer lassen, wenn es dieselbe Zeit ist."
@@ -103,16 +105,15 @@
 				bind:value={beschreibung}
 				rows="2"
 				placeholder="z. B. Treffen vor Ort: 10–12:15, Feedback zum Konzept"
-				class="mt-1 w-full rounded-md border-stone-300 text-sm"></textarea></label
+				class="mt-1 feld"></textarea></label
 		>
-		<button
-			class="h-10 rounded-full bg-teal-700 px-5 text-sm font-medium text-white hover:bg-teal-800 max-sm:w-full"
-			>Erfassen</button
+		<button class="max-sm:w-full {sekundaer ? 'knopf-sekundaer' : 'knopf-primaer'}"
+			>Zeit erfassen</button
 		>
 	</div>
-	<p class="mt-2 text-xs text-stone-500" role="status">
-		{#if fehler}<span class="text-red-700">{fehler}</span>{:else if gespeichert}<span
-				class="text-teal-800">✓ Gespeichert.</span
+	<p class="mt-2 text-klein text-leise" role="status">
+		{#if fehler}<span class="text-rot">{fehler}</span>{:else if gespeichert}<span
+				class="text-stein-text">✓ Gespeichert.</span
 			>{/if}
 	</p>
 </form>

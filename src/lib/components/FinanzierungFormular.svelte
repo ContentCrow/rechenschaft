@@ -21,7 +21,7 @@
 		gespeichert?: boolean;
 		neu?: boolean;
 	} = $props();
-	const feld = 'mt-1 w-full rounded-md border-stone-300 aria-invalid:border-red-500';
+	const feld = 'mt-1 feld aria-invalid:border-rot';
 	const v = (k: string) => (werte[k] ?? '') as string;
 	const betrag = $derived(
 		werte.betrag !== undefined
@@ -36,7 +36,7 @@
 </script>
 
 {#snippet fehlertext(name: string)}
-	{#if fehler[name]}<span class="mt-1 block text-xs text-red-600">{fehler[name]}</span>{/if}
+	{#if fehler[name]}<span class="mt-1 block text-klein text-rot">{fehler[name]}</span>{/if}
 {/snippet}
 
 <form
@@ -50,10 +50,10 @@
 			senden = false;
 		};
 	}}
-	class="mx-auto max-w-3xl space-y-8 rounded-lg bg-white p-4 shadow-sm md:p-8"
+	class="mx-auto max-w-3xl space-y-6 blatt p-4 md:p-6"
 >
-	<section class="grid gap-4 md:grid-cols-[10rem_1fr]">
-		<h2 class="ueberschrift-abschnitt">
+	<section class="grid gap-4 lg:grid-cols-[10rem_minmax(0,1fr)]">
+		<h2 class="ueberschrift-teil">
 			Vorgang <InfoTipp
 				text="Finanzierungen verändern den Gewinn nicht – sie erscheinen nur in der Cash-Flow-Rechnung der EÜR. Eine privat bezahlte Betriebsausgabe erfasst du als Ausgabe und als Privateinlage."
 			/>
@@ -64,21 +64,27 @@
 					<label
 						class="flex gap-3 rounded-md border p-3 text-sm {art === wert
 							? 'border-teal-600 bg-teal-50'
-							: 'border-stone-200'}"
+							: 'border-linie'}"
 					>
-						<input type="radio" name="art" value={wert} bind:group={art} class="mt-0.5" />
+						<input
+							type="radio"
+							name="art"
+							value={wert}
+							bind:group={art}
+							class="mt-0.5 border-linie-stark"
+						/>
 						<span
 							><span class="font-medium">{a.titel}</span>
-							<span class="text-stone-500">({a.vorzeichen > 0 ? '+' : '−'})</span><span
-								class="block text-xs text-stone-500">{a.hilfe}</span
+							<span class="text-leise">({a.vorzeichen > 0 ? '+' : '−'})</span><span
+								class="block text-klein text-leise">{a.hilfe}</span
 							></span
 						>
 					</label>
 				{/each}
 			</div>
 			{@render fehlertext('art')}
-			<div class="grid grid-cols-2 gap-3">
-				<label class="block text-sm font-medium text-stone-700"
+			<div class="grid gap-3 sm:grid-cols-2">
+				<label class="feld-label"
 					>Datum<input
 						type="date"
 						name="datum"
@@ -87,17 +93,17 @@
 						aria-invalid={fehler.datum ? 'true' : undefined}
 					/>{@render fehlertext('datum')}</label
 				>
-				<label class="block text-sm font-medium text-stone-700"
+				<label class="feld-label"
 					>Betrag (€)<input
 						name="betrag"
 						value={betrag}
 						inputmode="decimal"
-						class={feld}
+						class="{feld} text-right tabular-nums"
 						aria-invalid={fehler.betrag ? 'true' : undefined}
 					/>{@render fehlertext('betrag')}</label
 				>
 			</div>
-			<label class="block text-sm font-medium text-stone-700"
+			<label class="feld-label"
 				>Beschreibung<input
 					name="beschreibung"
 					value={v('beschreibung')}
@@ -107,25 +113,19 @@
 			>
 		</div>
 	</section>
-	<section class="grid gap-4 border-t border-stone-200 pt-6 md:grid-cols-[10rem_1fr]">
-		<h2 class="ueberschrift-abschnitt">Beleg</h2>
+	<section class="grid gap-4 border-t border-linie pt-6 lg:grid-cols-[10rem_minmax(0,1fr)]">
+		<h2 class="ueberschrift-teil">Beleg</h2>
 		<div>
 			<BelegAuswahl bind:this={belegAuswahl} />
 			{@render fehlertext('belege')}
 		</div>
 	</section>
-	<div class="flex justify-end gap-3 border-t border-stone-200 pt-6">
-		{#if neu}<button
-				name="weiter"
-				value="1"
-				disabled={senden}
-				class="rounded-full border border-stone-300 px-5 py-2 text-sm hover:border-stone-400 hover:bg-stone-100 disabled:opacity-50"
+	<div class="flex flex-wrap justify-end gap-3 border-t border-linie pt-6">
+		{#if neu}<button name="weiter" value="1" disabled={senden} class="knopf-sekundaer"
 				>Speichern & weitere erfassen</button
 			>{/if}
-		<button
-			disabled={senden}
-			class="rounded-full bg-teal-700 px-5 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-50"
-			>{senden ? 'Speichere …' : 'Speichern'}</button
+		<button disabled={senden} class="knopf-primaer"
+			>{senden ? 'Speichere …' : 'Finanzierung speichern'}</button
 		>
 	</div>
 	{#if gespeichert}<Hinweis />{/if}

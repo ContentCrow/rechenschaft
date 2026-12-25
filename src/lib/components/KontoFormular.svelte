@@ -20,7 +20,7 @@
 		knopf: string;
 		fehler?: string[];
 	} = $props();
-	const feld = 'mt-1 w-full rounded-md border-stone-300';
+	const feld = 'mt-1 feld';
 	let sendet = $state(false);
 </script>
 
@@ -36,11 +36,11 @@
 	class="space-y-4"
 >
 	{#if fehler.length}
-		<ul class="rounded bg-red-50 p-3 text-sm text-red-700" role="alert">
+		<ul class="rounded bg-rot-hell p-3 text-sm text-rot" role="alert">
 			{#each fehler as f (f)}<li>{f}</li>{/each}
 		</ul>
 	{/if}
-	<label class="block text-sm font-medium text-stone-700"
+	<label class="feld-label"
 		>Firmenname<input
 			name="firmenname"
 			required
@@ -49,10 +49,10 @@
 		/></label
 	>
 	<div class="grid gap-3 sm:grid-cols-2">
-		<label class="block text-sm font-medium text-stone-700"
+		<label class="feld-label"
 			>Vorname<input name="inhaberVorname" value={werte.inhaberVorname ?? ''} class={feld} /></label
 		>
-		<label class="block text-sm font-medium text-stone-700"
+		<label class="feld-label"
 			>Nachname<input
 				name="inhaberNachname"
 				value={werte.inhaberNachname ?? ''}
@@ -60,10 +60,10 @@
 			/></label
 		>
 	</div>
-	<label class="block text-sm font-medium text-stone-700"
+	<label class="feld-label"
 		>E-Mail (Anmeldename)
 		{#if festeEmail}
-			<input value={festeEmail} disabled class="{feld} bg-stone-100 text-stone-600" />
+			<input value={festeEmail} disabled class="{feld} bg-stone-100 text-leise" />
 		{:else}
 			<input
 				name="email"
@@ -76,7 +76,7 @@
 		{/if}
 	</label>
 	<div class="grid gap-3 sm:grid-cols-2">
-		<label class="block text-sm font-medium text-stone-700"
+		<label class="feld-label"
 			>Passwort<input
 				name="passwort"
 				type="password"
@@ -86,7 +86,7 @@
 				class={feld}
 			/></label
 		>
-		<label class="block text-sm font-medium text-stone-700"
+		<label class="feld-label"
 			>Wiederholen<input
 				name="passwort2"
 				type="password"
@@ -97,10 +97,10 @@
 			/></label
 		>
 	</div>
-	<p class="-mt-2 text-xs text-stone-500">
+	<p class="-mt-2 text-klein text-leise">
 		Mindestens {minPasswort} Zeichen. Ein langer Satz ist sicherer als ein kurzes kompliziertes Wort.
 	</p>
-	<label class="block text-sm font-medium text-stone-700 sm:w-1/2"
+	<label class="feld-label sm:w-1/2"
 		>Kleinunternehmer seit<input
 			name="kleinunternehmerSeit"
 			type="date"
@@ -108,9 +108,6 @@
 			class={feld}
 		/></label
 	>
-	<button
-		disabled={sendet}
-		class="w-full rounded-md bg-teal-700 px-4 py-2 font-medium text-white hover:bg-teal-800 disabled:opacity-50"
-		>{sendet ? 'Bitte warten …' : knopf}</button
+	<button disabled={sendet} class="knopf-primaer w-full">{sendet ? 'Bitte warten …' : knopf}</button
 	>
 </form>

@@ -33,24 +33,22 @@
 		await bruecke()?.suchen();
 		await lade();
 	}
-	const karte = 'rounded-lg bg-white p-4 shadow-sm md:p-6';
+	const karte = 'blatt p-4 md:p-6';
 	const datum = (iso?: string) =>
 		iso ? new Date(iso).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '';
 </script>
 
 <svelte:head><title>Updates · Einstellungen · Rechenschaft</title></svelte:head>
 
-<div class="mx-auto max-w-3xl space-y-6">
+<div class="max-w-3xl space-y-6">
 	<section class={karte}>
 		<h2 class="ueberschrift-abschnitt">Updates</h2>
 		{#if !geladen}
-			<p class="mt-2 text-sm text-stone-600">Einen Moment …</p>
+			<p class="mt-2 text-sm text-leise">Einen Moment …</p>
 		{:else if !status}
-			<p class="mt-2 text-sm text-stone-600">
-				Updates gibt es nur in der installierten Desktop-App.
-			</p>
+			<p class="mt-2 text-sm text-leise">Updates gibt es nur in der installierten Desktop-App.</p>
 		{:else}
-			<p class="mt-2 text-sm text-stone-600">
+			<p class="mt-2 text-sm text-leise">
 				Installiert: <strong>Rechenschaft {status.version}</strong>{#if data.bau}
 					<span class="text-hinweis">(Build {data.bau})</span>{/if}. Neue Versionen werden gemeldet,
 				installiert wird noch von Hand über die Download-Seite – automatisch erst, wenn die Pakete
@@ -58,7 +56,7 @@
 				legt die App eine Kopie an.
 			</p>
 			{#if status.paket === 'macos12'}
-				<p class="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+				<p class="mt-3 rounded-lg bg-klaeren-hell p-3 text-sm text-klaeren">
 					<strong>Paket für macOS 12.</strong> Es enthält eine ältere Browser-Basis (Electron 43), für
 					die es voraussichtlich ab Januar 2027 keine Sicherheitskorrekturen mehr gibt. Lässt sich dein
 					Mac auf macOS 13 oder neuer aktualisieren, wechsle danach zum normalen Paket. Deine Daten bleiben
@@ -69,7 +67,7 @@
 			<label class="mt-4 flex items-start gap-2 text-sm">
 				<input
 					type="checkbox"
-					class="mt-0.5 rounded border-stone-300"
+					class="mt-0.5 rounded border-linie-stark"
 					checked={status.automatisch === true}
 					onchange={(e) => automatisch(e.currentTarget.checked)}
 				/>
@@ -77,7 +75,7 @@
 					><strong>Automatisch nach Updates suchen</strong> – kurz nach dem Start und dann alle sechs
 					Stunden fragt Rechenschaft bei GitHub (github.com) nach der neuesten Version. Übertragen wird
 					dabei nichts aus deiner Buchhaltung; GitHub sieht wie bei jedem Aufruf deine IP-Adresse. Ohne
-					Häkchen sucht Rechenschaft nur, wenn du auf „Jetzt suchen“ klickst.</span
+					Häkchen sucht Rechenschaft nur, wenn du auf „Nach Updates suchen“ klickst.</span
 				>
 			</label>
 
@@ -86,6 +84,7 @@
 				<label class="flex items-start gap-2">
 					<input
 						type="radio"
+						class="mt-0.5 border-linie-stark"
 						name="kanal"
 						checked={status.kanal === 'stabil'}
 						onchange={() => kanal('stabil')}
@@ -95,6 +94,7 @@
 				<label class="flex items-start gap-2">
 					<input
 						type="radio"
+						class="mt-0.5 border-linie-stark"
 						name="kanal"
 						checked={status.kanal === 'beta'}
 						onchange={() => kanal('beta')}
@@ -108,7 +108,7 @@
 
 			<div class="mt-4 text-sm" role="status">
 				{#if !status.aktiv}
-					<p class="text-stone-600">Im Entwicklungsstart sind Updates ausgeschaltet.</p>
+					<p class="text-leise">Im Entwicklungsstart sind Updates ausgeschaltet.</p>
 				{:else if status.zustand.art === 'sucht'}
 					<p>Suche nach Updates …</p>
 				{:else if status.zustand.art === 'verfuegbar'}
@@ -145,11 +145,11 @@
 						>Jetzt neu starten</button
 					>
 				{:else if status.zustand.art === 'aktuell'}
-					<p class="text-stone-600">
+					<p class="text-leise">
 						Auf dem neuesten Stand (geprüft {datum(status.zustand.geprueftAm)}).
 					</p>
 				{:else if status.zustand.art === 'keine-stabile'}
-					<p class="text-stone-600">
+					<p class="text-leise">
 						Es gibt noch keine stabile Version (geprüft {datum(status.zustand.geprueftAm)}). Wer
 						Vorabversionen testen möchte, wählt den Kanal „Beta“.
 					</p>
@@ -157,7 +157,13 @@
 					<Hinweis art="fehler" text={`Suche fehlgeschlagen: ${status.zustand.fehler}`} />
 				{/if}
 				{#if status.aktiv && !['sucht', 'laedt', 'heruntergeladen'].includes(status.zustand.art)}
-					<button type="button" class="mt-3 knopf-sekundaer" onclick={suchen}>Jetzt suchen</button>
+					<button
+						type="button"
+						class="mt-3 {status.zustand.art === 'verfuegbar' && status.zustand.url
+							? 'knopf-sekundaer'
+							: 'knopf-primaer'}"
+						onclick={suchen}>Nach Updates suchen</button
+					>
 				{/if}
 			</div>
 		{/if}

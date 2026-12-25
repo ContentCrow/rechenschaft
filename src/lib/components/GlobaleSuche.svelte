@@ -100,15 +100,15 @@
 
 <dialog
 	bind:this={dialog}
-	class="m-auto mt-2 w-[calc(100vw-1rem)] rounded-xl p-0 shadow-2xl backdrop:bg-black/50 md:mt-[10vh] {schmal
+	class="m-auto mt-2 w-[calc(100vw-1rem)] fenster p-0 md:mt-[10vh] {schmal
 		? 'md:left-16 md:w-[min(48rem,calc(100vw-8rem))]'
 		: 'md:left-56 md:w-[min(48rem,calc(100vw-16rem))]'}"
 	aria-label="Suche"
 	onclick={(e) => e.target === dialog && schliessen()}
 >
 	<div class="flex max-h-[80vh] flex-col">
-		<div class="flex items-center gap-3 border-b border-stone-200 px-4 py-3 md:px-6 md:py-4">
-			<span class="text-stone-400"><Icon name="suche" klasse="size-6" /></span>
+		<div class="flex items-center gap-3 border-b border-linie px-4 py-3 md:px-6 md:py-4">
+			<span class="text-leise"><Icon name="suche" klasse="size-6" /></span>
 			<input
 				bind:this={eingabe}
 				bind:value={q}
@@ -119,33 +119,30 @@
 				placeholder="Rechenschaft durchsuchen …"
 				aria-label="Suchbegriff"
 				autocomplete="off"
-				class="min-w-0 flex-1 border-0 p-0 text-xl focus:ring-0"
+				class="feld min-w-0 flex-1"
 			/>
-			{#if laedt}<span class="text-xs text-stone-400">sucht …</span>{/if}
-			<button
-				type="button"
-				class="text-2xl leading-none text-stone-400 hover:text-stone-700"
-				aria-label="Schließen"
-				onclick={schliessen}>×</button
+			{#if laedt}<span class="text-klein text-leise">sucht …</span>{/if}
+			<button type="button" class="knopf-symbol size-9" aria-label="Schließen" onclick={schliessen}
+				><Icon name="schliessen" klasse="size-4" /></button
 			>
 		</div>
 
 		{#if q.trim().length >= 2 && !laedt && flach.length === 0}
-			<p class="px-6 py-10 text-center text-stone-500">Keine Treffer für „{q}“.</p>
+			<p class="px-6 py-10 text-center text-leise">Keine Treffer für „{q}“.</p>
 		{:else if flach.length}
-			<div class="grid min-h-0 flex-1 md:grid-cols-[18rem_1fr]">
+			<div class="grid min-h-0 flex-1 wrap-anywhere md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
 				<ul
-					class="min-h-0 overflow-y-auto border-r border-stone-200"
+					class="min-h-0 overflow-y-auto border-r border-linie"
 					role="listbox"
 					aria-label="Treffer"
 				>
 					{#each gruppen as g (g.typ)}
 						<li
-							class="flex items-center gap-2 bg-stone-100 px-4 py-1.5 text-xs font-medium tracking-wide text-stone-600 uppercase"
+							class="flex items-center gap-2 bg-stein px-4 py-1.5 text-klein font-semibold text-leise"
 							role="presentation"
 						>
 							<Icon name={ICON[g.typ]} klasse="size-4" />{g.titel}
-							{#if g.weitere}<span class="ml-auto normal-case">+{g.weitere} weitere</span>{/if}
+							{#if g.weitere}<span class="ml-auto">+{g.weitere} weitere</span>{/if}
 						</li>
 						{#each g.treffer as t (t.typ + t.id)}
 							{@const i = flach.indexOf(t)}
@@ -154,15 +151,13 @@
 									type="button"
 									data-treffer={i}
 									class="block w-full px-6 py-2 text-left text-sm {i === gewaehlt
-										? 'bg-teal-700 text-white'
-										: 'hover:bg-stone-50'}"
+										? 'bg-teal-50 text-teal-800 shadow-[inset_3px_0_var(--color-teal-700)]'
+										: 'hover:bg-flaeche-2'}"
 									onmouseenter={() => (gewaehlt = i)}
 									onclick={() => oeffneTreffer(t)}
 								>
-									<span class="block font-medium">{t.titel}</span>
-									<span class="block text-xs {i === gewaehlt ? 'text-teal-50' : 'text-stone-500'}"
-										>{t.untertitel}</span
-									>
+									<span class="block font-semibold">{t.titel}</span>
+									<span class="block text-klein text-leise">{t.untertitel}</span>
 								</button>
 							</li>
 						{/each}
@@ -170,11 +165,11 @@
 				</ul>
 				{#if aktiv}
 					<div class="hidden min-h-0 overflow-y-auto p-6 md:block">
-						<h2 class="text-2xl font-semibold">{aktiv.titel}</h2>
-						<p class="text-sm text-stone-500">{aktiv.untertitel}</p>
-						<dl class="mt-6 grid grid-cols-[9rem_1fr] gap-x-4 gap-y-3 text-sm">
+						<h2 class="ueberschrift-seite">{aktiv.titel}</h2>
+						<p class="text-sm text-leise">{aktiv.untertitel}</p>
+						<dl class="mt-6 grid gap-x-4 gap-y-3 text-sm lg:grid-cols-[8rem_1fr]">
 							{#each aktiv.details as [k, v] (k)}
-								<dt class="font-medium text-stone-700">{k}</dt>
+								<dt class="font-semibold text-stone-700">{k}</dt>
 								<dd class="whitespace-pre-line">
 									{#if k === 'E-Mail'}<a href="mailto:{v}" class="text-teal-700 hover:underline"
 											>{v}</a
@@ -186,23 +181,20 @@
 				{/if}
 			</div>
 		{:else}
-			<p class="px-6 py-8 text-sm text-stone-500">
+			<p class="px-6 py-8 text-sm text-leise">
 				Kunden, Rechnungen, Artikel, Ausgaben, Anlagen, Finanzierungen, Notizen und To-dos – nach
 				Nummer, Name, Adresse, E-Mail oder Beschreibung.
-				<span class="mt-2 block text-stone-400">↑↓ auswählen · Enter öffnen · Esc schließen</span>
+				<span class="mt-2 block text-leise">↑↓ auswählen · Enter öffnen · Esc schließen</span>
 			</p>
 		{/if}
 
-		<div class="flex items-center justify-between border-t border-stone-200 px-6 py-4">
-			<button type="button" class="text-sm text-stone-600 hover:text-stone-900" onclick={schliessen}
-				>Abbrechen</button
-			>
+		<div class="flex flex-wrap items-center justify-between gap-2 border-t border-linie px-6 py-4">
+			<button type="button" class="knopf-sekundaer" onclick={schliessen}>Abbrechen</button>
 			<button
 				type="button"
 				disabled={!aktiv}
 				onclick={() => oeffneTreffer(aktiv)}
-				class="rounded-full bg-teal-700 px-6 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-40"
-				>› {aktiv ? zielText : 'Öffnen'}</button
+				class="knopf-primaer whitespace-normal">{aktiv ? zielText : 'Treffer öffnen'}</button
 			>
 		</div>
 	</div>

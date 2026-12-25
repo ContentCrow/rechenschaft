@@ -11,7 +11,7 @@
 		name,
 		leerText = 'Alle Kunden',
 		platzhalter = 'Kunde suchen …',
-		klasse = 'h-10 w-full rounded-md border-stone-300 pr-8 text-sm',
+		klasse = 'h-10 w-full rounded-md border-linie-stark pr-8 text-sm',
 		beschriftung = 'Kunde',
 		beiWahl
 	}: {
@@ -72,7 +72,7 @@
 	{#if wert}
 		<button
 			type="button"
-			class="absolute inset-y-0 right-2 my-auto h-6 rounded px-1 text-stone-400 hover:text-stone-700"
+			class="absolute inset-y-0 right-2 my-auto h-6 rounded px-1 text-leise hover:text-stone-700"
 			aria-label="Auswahl aufheben"
 			onclick={() => setze(null)}>×</button
 		>

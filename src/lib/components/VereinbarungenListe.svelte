@@ -1,5 +1,6 @@
 <script lang="ts">
 	import InfoTipp from '#lib/components/InfoTipp.svelte';
+	import Status from '#lib/components/Status.svelte';
 	import { mitBestaetigung } from '#lib/bestaetigung.svelte.js';
 	import { aktion } from '#lib/aktion.js';
 	import { enhance } from '$app/forms';
@@ -28,16 +29,18 @@
 		liste,
 		kontakte,
 		fehler = null,
-		kundeId = null
+		kundeId = null,
+		primaer = false
 	}: {
 		liste: V[];
+		primaer?: boolean;
 		/** Nur außerhalb der Kundenansicht nötig: Kunde, zu dem die Vereinbarung gehört. */
 		kundeId?: number | null;
 		kontakte: { id: number; name: string; nummer: string }[];
 		fehler?: Record<string, string> | null;
 	} = $props();
 	let offen = $state<number | 'neu' | null>(null);
-	const feld = 'mt-1 w-full rounded-md border-stone-300 text-sm';
+	const feld = 'mt-1 feld';
 	const fertig =
 		() =>
 		async ({ update, result }: { update: () => Promise<void>; result: { type: string } }) => {
@@ -51,11 +54,11 @@
 		method="POST"
 		action={aktion('vereinbarungSpeichern')}
 		use:enhance={fertig}
-		class="grid gap-3 rounded-lg border border-teal-200 bg-teal-50/40 p-4 sm:grid-cols-2"
+		class="grid gap-3 rounded-lg border border-linie bg-flaeche-2 p-4 sm:grid-cols-2"
 	>
 		{#if v}<input type="hidden" name="id" value={v.id} />{/if}
 		{#if kundeId}<input type="hidden" name="kundeId" value={kundeId} />{/if}
-		<label class="text-sm font-medium text-stone-700"
+		<label class="feld-label"
 			>Gültig ab<input
 				type="date"
 				name="gueltigAb"
@@ -64,15 +67,15 @@
 				class={feld}
 			/></label
 		>
-		<label class="text-sm font-medium text-stone-700"
-			>Gültig bis <span class="font-normal text-stone-500">(optional)</span><input
+		<label class="feld-label"
+			>Gültig bis <span class="font-normal text-leise">(optional)</span><input
 				type="date"
 				name="gueltigBis"
 				value={v?.gueltigBis ?? ''}
 				class={feld}
 			/></label
 		>
-		<label class="text-sm font-medium text-stone-700"
+		<label class="feld-label"
 			>Stundensatz (€)<input
 				name="stundensatz"
 				inputmode="decimal"
@@ -81,9 +84,9 @@
 				class={feld}
 			/></label
 		>
-		<label class="text-sm font-medium text-stone-700"
+		<label class="feld-label"
 			>Rechnung an
-			<select name="rechnungsempfaengerId" class={feld}>
+			<select name="rechnungsempfaengerId" class="{feld} pr-9">
 				<option value="">den Kunden selbst</option>
 				{#each kontakte as k (k.id)}<option
 						value={k.id}
@@ -91,16 +94,16 @@
 					>{/each}
 			</select>
 		</label>
-		<label class="text-sm font-medium text-stone-700"
+		<label class="feld-label"
 			>Abrechnung
-			<select name="rhythmus" class={feld}>
+			<select name="rhythmus" class="{feld} pr-9">
 				{#each Object.entries(RHYTHMEN) as [wert, r] (wert)}<option
 						value={wert}
 						selected={(v?.rhythmus ?? 'monatlich') === wert}>{r.titel}</option
 					>{/each}
 			</select>
 		</label>
-		<label class="text-sm font-medium text-stone-700"
+		<label class="feld-label"
 			>Umfang<input
 				name="umfang"
 				value={v?.umfang ?? ''}
@@ -108,8 +111,8 @@
 				class={feld}
 			/></label
 		>
-		<label class="text-sm font-medium text-stone-700"
-			>Zeitkontingent je Abrechnungszeitraum <span class="font-normal text-stone-500"
+		<label class="feld-label"
+			>Zeitkontingent je Abrechnungszeitraum <span class="font-normal text-leise"
 				>(optional, Std.)</span
 			>
 			<InfoTipp text="Erfasste Zeiten werden dagegen gerechnet." /><input
@@ -125,33 +128,34 @@
 				type="checkbox"
 				name="nichtGewerblich"
 				checked={v ? !v.gewerblich : false}
-				class="mt-0.5 rounded border-stone-300"
+				class="mt-0.5 rounded border-linie-stark"
 			/>
 			<span
-				><span class="font-medium">Nicht gewerblich abgerechnet</span>
-				<span class="block text-xs text-stone-500"
+				><span class="font-semibold">Nicht gewerblich abgerechnet</span>
+				<span class="block text-klein text-leise"
 					>z. B. Minijob oder private Dienstleistung: keine Rechnungen, nichts davon in der EÜR. Das
 					To-do zum Periodenende heißt dann „Stunden abrechnen“.</span
 				></span
 			>
 		</label>
-		<label class="text-sm font-medium text-stone-700 sm:col-span-2"
+		<label class="text-sm font-semibold text-stone-700 sm:col-span-2"
 			>Notiz<textarea name="notiz" rows="2" class={feld}>{v?.notiz ?? ''}</textarea></label
 		>
-		{#if fehler}<p class="text-sm text-red-700 sm:col-span-2">
+		{#if fehler}<p class="text-sm text-rot sm:col-span-2">
 				{Object.values(fehler).join(' ')}
 			</p>{/if}
-		<div class="flex gap-3 sm:col-span-2">
-			<button class="knopf-primaer">Speichern</button>
-			<button type="button" class="text-sm text-stone-600" onclick={() => (offen = null)}
-				>Abbrechen</button
+		<div class="flex flex-wrap gap-3 sm:col-span-2">
+			<button class="whitespace-normal {primaer ? 'knopf-primaer' : 'knopf-sekundaer'}"
+				>Vereinbarung speichern</button
+			>
+			<button type="button" class="knopf-sekundaer" onclick={() => (offen = null)}>Abbrechen</button
 			>
 		</div>
 	</form>
 {/snippet}
 
-<section class="rounded-lg bg-white p-6 shadow-sm">
-	<div class="flex items-center justify-between gap-3">
+<section class="blatt p-4 md:p-6">
+	<div class="flex flex-wrap items-center justify-between gap-3">
 		<h2 class="ueberschrift-abschnitt">
 			Vereinbarungen <InfoTipp
 				text="Eine neue Vereinbarung löst die bisherige ab dem Gültig-ab-Datum ab – die alte bleibt im Verlauf. Bei einem Abrechnungsrhythmus erscheint zum Periodenende ein To-do „Rechnung stellen“ (bzw. „Stunden abrechnen“)."
@@ -159,17 +163,17 @@
 		</h2>
 		{#if offen !== 'neu'}<button
 				type="button"
-				class="rounded-full border border-stone-300 px-4 py-1.5 text-sm hover:border-stone-400 hover:bg-stone-100"
-				onclick={() => (offen = 'neu')}>+ Neue Vereinbarung</button
+				class={primaer && offen === null ? 'knopf-primaer' : 'knopf-sekundaer'}
+				onclick={() => (offen = 'neu')}>Neue Vereinbarung</button
 			>{/if}
 	</div>
 	{#if offen === 'neu'}<div class="mt-4">{@render formular(null)}</div>{/if}
 	<ul class="mt-4 space-y-3">
 		{#each liste as v (v.id)}
 			<li
-				class="rounded-lg border p-4 text-sm {v.aktiv
-					? 'border-teal-600 bg-teal-50'
-					: 'border-stone-200'} {!v.aktiv && !v.zukuenftig ? 'opacity-70' : ''}"
+				class="rounded-lg border border-linie p-4 text-sm {v.aktiv
+					? 'border-l-4 border-l-teal-700'
+					: 'bg-flaeche-2'}"
 			>
 				{#if offen === v.id}
 					{@render formular(v)}
@@ -180,20 +184,12 @@
 								? formatDatum(v.endeEffektiv)
 								: 'offen'}</span
 						>
-						{#if v.aktiv}<span class="rounded-full bg-teal-700 px-2 py-0.5 text-xs text-white"
-								>aktuell gültig</span
-							>
-						{:else if v.zukuenftig}<span
-								class="rounded-full bg-sky-100 px-2 py-0.5 text-xs text-sky-800">künftig</span
-							>
-						{:else}<span class="rounded-full bg-stone-100 px-2 py-0.5 text-xs text-stone-600"
-								>abgelaufen</span
-							>{/if}
-						<span class="ml-auto flex gap-3 text-xs">
-							<button
-								type="button"
-								class="text-teal-700 hover:underline"
-								onclick={() => (offen = v.id)}>Bearbeiten</button
+						{#if v.aktiv}<Status text="Aktuell gültig" status={['laeuft', 'haken']} />
+						{:else if v.zukuenftig}<Status text="Künftig" status={['ruht', 'uhr']} />
+						{:else}<Status text="Abgelaufen" status={['ruht', 'archiv']} />{/if}
+						<span class="ml-auto flex flex-wrap gap-2 text-klein">
+							<button type="button" class="knopf-sekundaer" onclick={() => (offen = v.id)}
+								>Bearbeiten</button
 							>
 							<form
 								method="POST"
@@ -202,34 +198,34 @@
 									'Vereinbarung löschen? Besser: neue Vereinbarung anlegen, dann bleibt der Verlauf erhalten.'
 								)}
 							>
-								<input type="hidden" name="id" value={v.id} /><button
-									class="text-red-700 hover:underline">Löschen</button
+								<input type="hidden" name="id" value={v.id} /><button class="knopf-gefahr"
+									>Löschen</button
 								>
 							</form>
 						</span>
 					</div>
-					<dl class="mt-2 grid grid-cols-[8rem_1fr] gap-x-3 gap-y-1">
-						<dt class="text-stone-500">Stundensatz</dt>
+					<dl class="mt-2 grid gap-x-3 gap-y-1 wrap-anywhere sm:grid-cols-[8rem_1fr]">
+						<dt class="text-leise">Stundensatz</dt>
 						<dd>{v.stundensatzCent != null ? formatEuro(v.stundensatzCent) : '–'}</dd>
-						<dt class="text-stone-500">Rechnung an</dt>
+						<dt class="text-leise">Rechnung an</dt>
 						<dd>{v.empfaengerName ?? 'Kunde selbst'}</dd>
-						<dt class="text-stone-500">Abrechnung</dt>
+						<dt class="text-leise">Abrechnung</dt>
 						<dd>{RHYTHMEN[v.rhythmus].titel}</dd>
-						{#if v.umfang}<dt class="text-stone-500">Umfang</dt>
+						{#if v.umfang}<dt class="text-leise">Umfang</dt>
 							<dd>{v.umfang}</dd>{/if}
-						{#if v.kontingentMinuten}<dt class="text-stone-500">Kontingent</dt>
+						{#if v.kontingentMinuten}<dt class="text-leise">Kontingent</dt>
 							<dd>{formatDauer(v.kontingentMinuten)} Std. je Abrechnungszeitraum</dd>{/if}
-						{#if !v.gewerblich}<dt class="text-stone-500">Art</dt>
-							<dd class="text-amber-800">
+						{#if !v.gewerblich}<dt class="text-leise">Art</dt>
+							<dd class="text-klaeren">
 								nicht gewerblich – keine Rechnungen, nicht in der EÜR
 							</dd>{/if}
-						{#if v.notiz}<dt class="text-stone-500">Notiz</dt>
+						{#if v.notiz}<dt class="text-leise">Notiz</dt>
 							<dd class="whitespace-pre-line">{v.notiz}</dd>{/if}
 					</dl>
 				{/if}
 			</li>
 		{:else}
-			<li class="text-sm text-stone-500">
+			<li class="text-sm text-leise">
 				Noch keine Vereinbarung – z. B. Stundensatz, wer die Rechnung bekommt und wie oft
 				abgerechnet wird.
 			</li>

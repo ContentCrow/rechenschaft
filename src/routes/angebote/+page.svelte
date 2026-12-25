@@ -16,6 +16,7 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+	const aus = $derived(page.data.ausgeblendeteSpalten?.angebote ?? []);
 	const tabs = [
 		['alle', 'Alle'],
 		['entwurf', 'Entwürfe'],
@@ -48,10 +49,8 @@
 <Kopfzeile titel="Angebote">
 	{#snippet aktionen()}
 		<form method="POST" action={aktion('neu')}>
-			<button
-				class="flex items-center gap-2 rounded-full bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 max-sm:px-2.5"
-			>
-				<Icon name="plus" klasse="size-4" /><span class="max-sm:sr-only">Angebot erstellen</span>
+			<button class="knopf-primaer">
+				<Icon name="plus" klasse="size-4" /><span>Angebot erstellen</span>
 			</button>
 		</form>
 	{/snippet}
@@ -63,18 +62,16 @@
 	]}
 />
 
-<main class="space-y-4 p-3 md:p-6">
+<main class="space-y-3 p-3 md:px-6 md:py-4">
 	<div class="flex flex-wrap items-center gap-4">
 		<nav class="flex flex-wrap gap-1 text-sm" aria-label="Filter">
 			{#each tabs as [wert, label] (wert)}
 				<a
 					href={tabLink(wert)}
 					data-sveltekit-replacestate
-					class="rounded-full px-3 py-1.5 {filter === wert
-						? 'bg-stone-900 text-white'
-						: 'text-stone-600 hover:bg-stone-200'}"
+					class="filterpille"
 					aria-current={filter === wert ? 'page' : undefined}
-					>{label} <span class="opacity-60">{anzahl(wert)}</span></a
+					>{label} <span class="text-klein tabular-nums">{anzahl(wert)}</span></a
 				>
 			{/each}
 		</nav>
@@ -87,14 +84,14 @@
 	<ul class="space-y-2 md:hidden" aria-label="Angebote">
 		{#each sichtbar as a (a.id)}
 			<li>
-				<a href={resolve(`angebote/${a.id}`)} class="block rounded-lg bg-white p-3 shadow-sm">
-					<span class="flex items-center gap-2">
+				<a href={resolve(`angebote/${a.id}`)} class="block blatt p-3">
+					<span class="flex flex-wrap items-center gap-2">
 						<span class="font-medium tabular-nums">{a.nummer ?? 'Entwurf'}</span>
 						<AngebotStatus status={a.anzeigeStatus} />
 						<span class="ml-auto font-medium tabular-nums">{formatEuro(a.summeBruttoCent)}</span>
 					</span>
 					<span class="mt-0.5 block truncate text-sm">{a.kundeName || '–'}</span>
-					<span class="mt-0.5 block text-xs text-stone-500 tabular-nums"
+					<span class="mt-0.5 block text-klein text-leise tabular-nums"
 						>{formatDatum(a.angebotsdatum)}{a.gueltigBis
 							? ` · gültig bis ${formatDatum(a.gueltigBis)}`
 							: ''}{a.rechnungNummer ? ` · Rechnung ${a.rechnungNummer}` : ''}</span
@@ -102,58 +99,59 @@
 				</a>
 			</li>
 		{:else}
-			<li class="rounded-lg bg-white p-6 text-center text-sm text-stone-500">Keine Angebote.</li>
+			<li class="blatt p-6 text-center text-sm text-leise">Keine Angebote.</li>
 		{/each}
 	</ul>
 
-	<div class="relative hidden overflow-x-auto rounded-lg bg-white shadow-sm md:block">
+	<div class="relative hidden max-h-[70dvh] scroll-py-12 overflow-auto blatt md:block">
 		<SpaltenStil tabelle="angebote" />
-		<table class="w-full text-left text-sm" data-tabelle="angebote">
-			<thead class="border-b border-stone-200 text-stone-500">
+		<table class="kontotabelle" data-tabelle="angebote">
+			<thead class="sticky top-0 z-10">
 				<tr>
-					<th class="px-4 py-3 font-medium">Nr.</th>
-					<th class="px-4 py-3 font-medium">Status</th>
-					<th class="px-4 py-3 font-medium">Kunde</th>
-					<th class="px-4 py-3 font-medium">Angebotsdatum</th>
-					<th class="px-4 py-3 font-medium">Gültig bis</th>
-					<th class="px-4 py-3 font-medium">Rechnung</th>
-					<th class="px-4 py-3 text-right font-medium"
-						>Betrag<span class="block text-xs font-normal">Σ offen {formatEuro(summeOffen)}</span
-						></th
-					>
+					<th>Nr.</th>
+					<th>Status</th>
+					<th>Kunde</th>
+					<th>Angebotsdatum</th>
+					<th>Gültig bis</th>
+					<th>Rechnung</th>
+					<th class="text-right whitespace-nowrap">Betrag</th>
 				</tr>
 			</thead>
 			<tbody>
 				{#each sichtbar as a (a.id)}
-					<tr class="border-b border-stone-100 last:border-0 hover:bg-stone-50">
-						<td class="px-4 py-3 whitespace-nowrap tabular-nums"
-							><a href={resolve(`angebote/${a.id}`)} class="font-medium hover:underline"
-								>{a.nummer ?? 'Entwurf'}</a
+					<tr class="focus-within:bg-teal-50 hover:bg-flaeche-2">
+						<td class="whitespace-nowrap"
+							><a
+								href={resolve(`angebote/${a.id}`)}
+								class="font-semibold hover:text-teal-800 hover:underline">{a.nummer ?? 'Entwurf'}</a
 							></td
 						>
-						<td class="px-4 py-3"><AngebotStatus status={a.anzeigeStatus} /></td>
-						<td class="px-4 py-3">{a.kundeName || '–'}</td>
-						<td class="px-4 py-3 whitespace-nowrap tabular-nums">{formatDatum(a.angebotsdatum)}</td>
-						<td
-							class="px-4 py-3 whitespace-nowrap tabular-nums {a.anzeigeStatus === 'abgelaufen'
-								? 'text-amber-800'
-								: ''}">{formatDatum(a.gueltigBis)}</td
+						<td><AngebotStatus status={a.anzeigeStatus} /></td>
+						<td>{a.kundeName || '–'}</td>
+						<td class="whitespace-nowrap">{formatDatum(a.angebotsdatum)}</td>
+						<td class="whitespace-nowrap {a.anzeigeStatus === 'abgelaufen' ? 'text-klaeren' : ''}"
+							>{formatDatum(a.gueltigBis)}</td
 						>
-						<td class="px-4 py-3 whitespace-nowrap">
+						<td class="whitespace-nowrap">
 							{#if a.rechnungId}<a
 									href={resolve(`rechnungen/${a.rechnungId}`)}
-									class="text-teal-700 hover:underline">{a.rechnungNummer}</a
+									class="text-teal-800 hover:underline">{a.rechnungNummer}</a
 								>{/if}
 						</td>
-						<td class="px-4 py-3 text-right whitespace-nowrap tabular-nums"
-							>{formatEuro(a.summeBruttoCent)}</td
-						>
+						<td class="text-right whitespace-nowrap">{formatEuro(a.summeBruttoCent)}</td>
 					</tr>
 				{:else}
-					<tr><td colspan="7" class="px-4 py-10 text-center text-stone-500">Keine Angebote.</td></tr
-					>
+					<tr><td colspan="7" class="px-4 py-10 text-center text-leise">Keine Angebote.</td></tr>
 				{/each}
 			</tbody>
+			{#if !aus.includes('betrag')}<tfoot class="sticky bottom-0 bg-flaeche"
+					><tr
+						><td class="whitespace-nowrap">Offen gesamt</td><td></td><td></td><td></td><td></td><td
+						></td><td class="text-right whitespace-nowrap"
+							><span class="endsumme">{formatEuro(summeOffen)}</span></td
+						></tr
+					></tfoot
+				>{/if}
 		</table>
 	</div>
 </main>

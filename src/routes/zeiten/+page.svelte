@@ -40,11 +40,12 @@
 <svelte:head><title>Zeiterfassung · Rechenschaft</title></svelte:head>
 <Kopfzeile titel="Zeiterfassung" kurz="Zeiten" />
 
-<main class="mx-auto max-w-6xl space-y-4 p-3 md:p-6">
+<main class="mx-auto max-w-6xl space-y-4 p-3 md:p-6 [&_li_form_.knopf-primaer]:knopf-sekundaer">
 	<div class="flex flex-wrap items-center gap-3 text-sm">
 		<div class="w-full sm:w-72">
 			{#key data.kundeId}
 				<KundenAuswahl
+					klasse="feld pr-9"
 					kunden={data.kunden}
 					wert={data.kundeId}
 					beschriftung="Nach Kunde filtern"
@@ -54,16 +55,15 @@
 			{/key}
 		</div>
 		<select
-			class="h-10 rounded-md border-stone-300 text-sm"
+			class="feld w-auto pr-9"
 			aria-label="Jahr"
 			value={data.jahr}
 			onchange={(e) => goto(mit('jahr', e.currentTarget.value), { replace: true, reset: false })}
 		>
 			{#each data.jahre as j (j)}<option value={j}>{j}</option>{/each}
 		</select>
-		{#if data.kundeId}<a
-				href={resolve(`kunden/${data.kundeId}?tab=zeiten`)}
-				class="text-teal-700 hover:underline">Zum Kunden</a
+		{#if data.kundeId}<a href={resolve(`kunden/${data.kundeId}?tab=zeiten`)} class="knopf-sekundaer"
+				>Zum Kunden</a
 			>{/if}
 	</div>
 
@@ -76,15 +76,15 @@
 	{/key}
 
 	{#if data.kontingente.length}
-		<section class="rounded-lg bg-white p-4 shadow-sm md:p-6">
+		<section class="blatt p-4 md:p-6">
 			<h2 class="ueberschrift-abschnitt">Aktueller Abrechnungszeitraum</h2>
-			<ul class="mt-3 space-y-3">
+			<ul class="mt-3 divide-y divide-linie">
 				{#each data.kontingente as k (k.kundeId)}
-					<li>
+					<li class="py-3">
 						<a
 							href={mit('kunde', String(k.kundeId))}
-							class="text-sm font-medium text-teal-700 hover:underline">{k.kundeName}</a
-						>{#if !k.gewerblich}<span class="ml-2 text-xs text-amber-800">nicht gewerblich</span
+							class="text-sm font-semibold text-teal-700 hover:underline">{k.kundeName}</a
+						>{#if !k.gewerblich}<span class="ml-2 text-klein text-klaeren">nicht gewerblich</span
 							>{/if}
 						<KontingentAnzeige stand={k} />
 					</li>
@@ -94,47 +94,50 @@
 	{/if}
 
 	{#if data.uebersicht.length}
-		<section class="rounded-lg bg-white p-4 shadow-sm md:p-6">
+		<section class="blatt p-4 md:p-6">
 			<h2 class="ueberschrift-abschnitt">
 				Monatsübersicht {data.jahr}
 				<InfoTipp text="Abgerechnete Zeit, sonst erfasste Zeit (Std.)." />
 			</h2>
 			<div class="mt-3 overflow-x-auto">
-				<table class="w-full text-sm whitespace-nowrap tabular-nums">
-					<thead class="text-stone-500">
+				<table class="kontotabelle whitespace-nowrap">
+					<thead class="text-leise">
 						<tr>
-							<th class="py-1 pr-3 text-left font-medium">Kunde</th>
-							{#each MONATE as m (m)}<th class="px-1.5 py-1 text-right font-medium">{m}</th>{/each}
-							<th class="py-1 pl-3 text-right font-medium">Σ</th>
+							<th class="py-1 pr-3 text-left font-semibold">Kunde</th>
+							{#each MONATE as m (m)}<th class="px-1.5 py-1 text-right font-semibold">{m}</th
+								>{/each}
+							<th class="py-1 pl-3 text-right font-semibold">Σ</th>
 						</tr>
 					</thead>
 					<tbody>
 						{#each data.uebersicht as z (z.kundeId ?? 0)}
-							<tr class="border-t border-stone-100">
+							<tr class="border-t border-linie">
 								<td class="max-w-56 truncate py-1 pr-3">
-									{#if z.kundeId}<a href={mit('kunde', String(z.kundeId))} class="hover:underline"
-											>{z.kundeName}</a
+									{#if z.kundeId}<a
+											href={mit('kunde', String(z.kundeId))}
+											class="text-teal-800 hover:underline">{z.kundeName}</a
 										>{:else}{z.kundeName}{/if}
 								</td>
 								{#each z.monate as m, i (i)}<td
-										class="px-1.5 py-1 text-right {m ? '' : 'text-stone-300'}"
+										class="px-1.5 py-1 text-right {m ? '' : 'text-leise'}"
 										>{m ? formatDauer(m) : '–'}</td
 									>{/each}
 								<td class="py-1 pl-3 text-right font-semibold">{formatDauer(z.summe)}</td>
 							</tr>
 						{/each}
-						{#if data.uebersicht.length > 1}
-							<tr class="border-t-2 border-stone-300 font-semibold">
+					</tbody>{#if data.uebersicht.length > 1}<tfoot>
+							<tr>
 								<td class="py-1 pr-3">Summe</td>
 								{#each MONATE, i}<td class="px-1.5 py-1 text-right"
 										>{summeMonat(i) ? formatDauer(summeMonat(i)) : '–'}</td
 									>{/each}
 								<td class="py-1 pl-3 text-right"
-									>{formatDauer(data.uebersicht.reduce((s, z) => s + z.summe, 0))}</td
+									><span class="endsumme"
+										>{formatDauer(data.uebersicht.reduce((s, z) => s + z.summe, 0))}</span
+									></td
 								>
-							</tr>
-						{/if}
-					</tbody>
+							</tr></tfoot
+						>{/if}
 				</table>
 			</div>
 		</section>

@@ -9,7 +9,7 @@
 
 <svelte:head><title>Neue Ausgabe · Rechenschaft</title></svelte:head>
 <Kopfzeile titel="Ausgabe erfassen" zurueck="/ausgaben" />
-<main class="p-3 md:p-6">
+<main class="p-3 md:px-6 md:py-4">
 	{#if data.zuletzt}<div class="mx-auto max-w-3xl">
 			<Hinweis text="Ausgabe {data.zuletzt} gespeichert." />
 		</div>{/if}

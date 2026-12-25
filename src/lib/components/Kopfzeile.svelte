@@ -62,12 +62,13 @@
 		anlagen: 'anlagen',
 		euer: 'euer',
 		einstellungen: 'einstellungen',
+		rueckmeldung: 'kaefer',
 		admin: 'schild'
 	};
 	const symbol = $derived(SYMBOLE[page.url.pathname.split('/')[1] ?? ''] ?? null);
 	const kruemel = $derived(pfad ?? (zurueck ? [{ label: zurueckLabel, href: zurueck }] : []));
 	const layout = layoutKontext();
-	const rund = 'shrink-0 rounded-md p-2 text-stone-500 hover:bg-stone-100 hover:text-stone-900';
+	const rund = 'shrink-0 rounded-md p-2 text-leise hover:bg-flaeche-2 hover:text-stone-900';
 </script>
 
 <!--
@@ -76,11 +77,11 @@
 	der Titel sonst zu wenig Platz hätte, in einer zweiten Zeile.
 -->
 <header
-	class="sticky top-0 z-10 flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-stone-200 bg-white px-2 py-2 md:min-h-16 md:gap-x-4 md:px-6 md:py-3 print:static"
+	class="sticky top-0 z-10 flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-linie bg-flaeche px-2 py-2 md:min-h-16 md:gap-x-4 md:px-6 md:py-2.5 print:static"
 >
 	<!-- Detailseiten (mit Zurück) haben meist mehrere Aktionen: Titel mobil immer in voller Breite -->
 	<div
-		class="flex min-w-0 flex-1 items-center gap-1 md:gap-4 {kruemel.length
+		class="flex min-w-0 flex-1 items-center gap-1 md:gap-3 {kruemel.length
 			? 'basis-full md:basis-96'
 			: 'basis-48 md:basis-64'}"
 	>
@@ -94,30 +95,29 @@
 		{/if}
 
 		{#if symbol}
-			<span
-				class="hidden shrink-0 text-stone-500 md:-my-3 md:mr-1 md:flex md:items-center md:self-stretch md:border-r md:border-stone-200 md:pr-5"
-				aria-hidden="true"><Icon name={symbol} /></span
+			<span class="hidden shrink-0 text-leise md:flex" aria-hidden="true"
+				><Icon name={symbol} klasse="size-[21px]" /></span
 			>
 		{/if}
 		<!-- Brotkrümel: übergeordnete Seiten als Links, aktuelle Seite als Überschrift.
 			Mobil nur die direkt übergeordnete Seite. -->
 		<nav
 			aria-label="Brotkrümelpfad"
-			class="flex min-w-0 flex-1 items-baseline gap-1.5 text-base md:gap-2 md:text-xl"
+			class="flex min-w-0 flex-1 items-baseline gap-1.5 text-base md:gap-2"
 		>
 			{#each kruemel as k, i (k.href)}
 				<a
 					href={k.href}
-					class="shrink-0 truncate text-stone-500 hover:text-teal-700 hover:underline max-md:max-w-[8rem] {i <
+					class="shrink-0 truncate text-leise hover:text-teal-800 hover:underline max-md:max-w-[8rem] {i <
 					kruemel.length - 1
 						? 'max-md:hidden'
 						: ''}">{k.label}</a
 				><span
-					class="shrink-0 text-stone-300 {i < kruemel.length - 1 ? 'max-md:hidden' : ''}"
+					class="shrink-0 text-linie-stark {i < kruemel.length - 1 ? 'max-md:hidden' : ''}"
 					aria-hidden="true">›</span
 				>
 			{/each}
-			<h1 class="min-w-0 truncate font-semibold" title={titel} aria-current="page">
+			<h1 class="min-w-0 truncate ueberschrift-seite" title={titel} aria-current="page">
 				{#if kurz}<span class="md:hidden print:hidden">{kurz}</span><span
 						class="hidden md:inline print:inline">{titel}</span
 					>{:else}{titel}{/if}

@@ -19,7 +19,7 @@
 	// Formular wird per {#key} neu erzeugt, daher reicht der Startwert.
 	// svelte-ignore state_referenced_locally
 	let typ = $state(String(werte.typ ?? 'firma'));
-	const feld = 'mt-1 w-full rounded-md border-stone-300 aria-invalid:border-red-500';
+	const feld = 'mt-1 feld aria-invalid:border-rot';
 	const v = (k: string) => (werte[k] ?? '') as string;
 	const rabatt = $derived(
 		werte.rabattHundertstel
@@ -29,7 +29,7 @@
 </script>
 
 {#snippet eingabe(name: string, label: string, art = 'text', klasse = '')}
-	<label class="block text-sm font-medium text-stone-700 {klasse}">
+	<label class="feld-label {klasse}">
 		{label}
 		<input
 			{name}
@@ -38,7 +38,7 @@
 			class={feld}
 			aria-invalid={fehler[name] ? 'true' : undefined}
 		/>
-		{#if fehler[name]}<span class="mt-1 block text-xs text-red-600">{fehler[name]}</span>{/if}
+		{#if fehler[name]}<span class="mt-1 block text-klein text-rot">{fehler[name]}</span>{/if}
 	</label>
 {/snippet}
 
@@ -46,22 +46,17 @@
 	method="POST"
 	action={aktion('speichern')}
 	use:enhance
-	class="mx-auto max-w-3xl space-y-8 rounded-lg bg-white p-8 shadow-sm"
+	class="mx-auto max-w-3xl space-y-6 blatt p-4 md:p-6"
 >
-	<section class="grid gap-4 md:grid-cols-[10rem_1fr]">
-		<h2 class="ueberschrift-abschnitt">Details</h2>
+	<section class="grid gap-4 2xl:grid-cols-[10rem_minmax(0,1fr)]">
+		<h2 class="ueberschrift-teil">Details</h2>
 		<div class="space-y-4">
 			<div class="flex flex-wrap items-end justify-between gap-4">
-				<div
-					class="inline-flex rounded-full border border-stone-300 p-1 text-sm"
-					role="radiogroup"
-					aria-label="Kundentyp"
-				>
+				<div class="umschalter" role="radiogroup" aria-label="Kundentyp">
 					{#each [['firma', 'Firma'], ['privat', 'Privat']] as [wert, label] (wert)}
 						<label
-							class="cursor-pointer rounded-full px-4 py-1 {typ === wert
-								? 'bg-teal-700 text-white'
-								: 'text-stone-600'}"
+							class="cursor-pointer focus-within:ring-2 focus-within:ring-teal-700"
+							aria-current={typ === wert ? 'true' : undefined}
 						>
 							<input type="radio" name="typ" value={wert} bind:group={typ} class="sr-only" />{label}
 						</label>
@@ -74,14 +69,14 @@
 				{@render eingabe('firmenname', 'Firmenname')}
 				{@render eingabe('namenszusatz', 'Namenszusatz / Ansprechpartner')}
 			</div>
-			<div class="grid grid-cols-2 gap-3" class:hidden={typ !== 'privat'}>
+			<div class="grid gap-3 sm:grid-cols-2" class:hidden={typ !== 'privat'}>
 				{@render eingabe('anrede', 'Anrede')}
 				{@render eingabe('titel', 'Titel')}
 				{@render eingabe('vorname', 'Vorname')}
 				{@render eingabe('nachname', 'Nachname')}
 			</div>
 			{@render eingabe('strasse', 'Straße & Hausnummer')}
-			<div class="grid grid-cols-[8rem_1fr_6rem] gap-3">
+			<div class="grid gap-3 sm:grid-cols-[6rem_minmax(0,1fr)_5rem]">
 				{@render eingabe('plz', 'PLZ')}
 				{@render eingabe('ort', 'Ort')}
 				{@render eingabe('land', 'Land')}
@@ -89,9 +84,9 @@
 		</div>
 	</section>
 
-	<section class="grid gap-4 border-t border-stone-200 pt-6 md:grid-cols-[10rem_1fr]">
-		<h2 class="ueberschrift-abschnitt">Kommunikation</h2>
-		<div class="grid grid-cols-2 gap-3">
+	<section class="grid gap-4 border-t border-linie pt-6 2xl:grid-cols-[10rem_minmax(0,1fr)]">
+		<h2 class="ueberschrift-teil">Kommunikation</h2>
+		<div class="grid gap-3 sm:grid-cols-2">
 			{@render eingabe('email', 'E-Mail', 'email')}
 			{@render eingabe('website', 'Website')}
 			{@render eingabe('telefon', 'Telefon', 'tel')}
@@ -101,10 +96,10 @@
 		</div>
 	</section>
 
-	<section class="grid gap-4 border-t border-stone-200 pt-6 md:grid-cols-[10rem_1fr]">
-		<h2 class="ueberschrift-abschnitt">Konditionen</h2>
-		<div class="grid grid-cols-2 gap-3">
-			<label class="block text-sm font-medium text-stone-700">
+	<section class="grid gap-4 border-t border-linie pt-6 2xl:grid-cols-[10rem_minmax(0,1fr)]">
+		<h2 class="ueberschrift-teil">Konditionen</h2>
+		<div class="grid gap-3 sm:grid-cols-2">
+			<label class="feld-label">
 				Zahlungsbedingung
 				<select name="zahlungsbedingungId" class={feld}>
 					<option value="">Standard</option>
@@ -115,47 +110,42 @@
 					{/each}
 				</select>
 			</label>
-			<label class="block text-sm font-medium text-stone-700">
+			<label class="feld-label">
 				Rabatt auf Listenpreise (%)
 				<input
 					name="rabatt"
 					value={rabatt}
 					inputmode="decimal"
-					class={feld}
+					class="{feld} text-right tabular-nums"
 					aria-invalid={fehler.rabatt ? 'true' : undefined}
 				/>
-				{#if fehler.rabatt}<span class="mt-1 block text-xs text-red-600">{fehler.rabatt}</span>{/if}
+				{#if fehler.rabatt}<span class="mt-1 block text-klein text-rot">{fehler.rabatt}</span>{/if}
 			</label>
-			{@render eingabe('ustIdnr', 'USt-IdNr. (optional)', 'text', 'col-span-2')}
+			{@render eingabe('ustIdnr', 'USt-IdNr. (optional)', 'text', 'sm:col-span-2')}
 		</div>
 	</section>
 
-	<section class="grid gap-4 border-t border-stone-200 pt-6 md:grid-cols-[10rem_1fr]">
-		<h2 class="ueberschrift-abschnitt">Anmerkungen</h2>
+	<section class="grid gap-4 border-t border-linie pt-6 2xl:grid-cols-[10rem_minmax(0,1fr)]">
+		<h2 class="ueberschrift-teil">Anmerkungen</h2>
 		<div class="space-y-2">
-			<textarea
-				name="anmerkung"
-				rows="3"
-				aria-label="Anmerkungen"
-				class="w-full rounded-md border-stone-300">{v('anmerkung')}</textarea
+			<textarea name="anmerkung" rows="3" aria-label="Anmerkungen" class="feld"
+				>{v('anmerkung')}</textarea
 			>
-			<label class="flex items-center gap-2 text-sm text-stone-600">
+			<label class="flex items-center gap-2 text-sm text-leise">
 				<input
 					type="checkbox"
 					name="anmerkungAnzeigen"
 					checked={Boolean(werte.anmerkungAnzeigen)}
-					class="rounded border-stone-300"
+					class="rounded border-linie-stark"
 				/>
 				Anmerkung beim Erstellen neuer Rechnungen anzeigen
 			</label>
 		</div>
 	</section>
 
-	<div class="border-t border-stone-200 pt-6">
+	<div class="border-t border-linie pt-6">
 		<div class="flex justify-end">
-			<button class="rounded-full bg-teal-700 px-6 py-2 font-medium text-white hover:bg-teal-800"
-				>Speichern</button
-			>
+			<button class="knopf-primaer">Kunde speichern</button>
 		</div>
 		{#if gespeichert}<Hinweis />{/if}
 		{#if Object.values(fehler).some(Boolean)}<Hinweis

@@ -19,13 +19,13 @@
 		monatsLink: (monat: number) => ResolvedPathname;
 	} = $props();
 
-	// Farben geprüft (Farbsehschwäche, Kontrast auf Weiß): Einnahmen Teal, Ausgaben Violett
-	const FARBE = { einnahmen: '#0d9488', ausgaben: '#8b5cf6' };
+	// Paar geprüft (Farbsehschwäche, Kontrast): Einnahmen Teal, Ausgaben Ocker, je hell und dunkel
+	const FARBE = { einnahmen: 'var(--color-teal-700)', ausgaben: 'var(--color-reihe-2)' };
 
 	let breite = $state(640);
 	const hoehe = 220;
-	const rand = { oben: 12, rechts: 8, unten: 26, links: 64 };
-	const plotB = $derived(Math.max(200, breite - rand.links - rand.rechts));
+	const rand = { oben: 12, rechts: 8, unten: 26, links: 84 };
+	const plotB = $derived(Math.max(120, breite - rand.links - rand.rechts));
 	const plotH = hoehe - rand.oben - rand.unten;
 	const band = $derived(plotB / 12);
 	const saeule = $derived(Math.max(4, Math.min(24, (band - 10) / 2)));
@@ -61,7 +61,7 @@
 </script>
 
 <div class="space-y-2">
-	<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-stone-600">
+	<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-klein text-leise">
 		<span class="inline-flex items-center gap-1.5"
 			><svg width="10" height="10" aria-hidden="true"
 				><rect width="10" height="10" rx="2" fill={FARBE.einnahmen} /></svg
@@ -74,13 +74,14 @@
 		>
 	</div>
 
-	<div class="relative" bind:clientWidth={breite}>
+	<div class="relative min-w-0" bind:clientWidth={breite}>
 		<svg
 			width={breite}
+			viewBox="0 0 {breite} {hoehe}"
 			height={hoehe}
 			role="img"
 			aria-label="Einnahmen und Ausgaben je Monat {jahr}"
-			class="block"
+			class="block w-full"
 		>
 			<!-- markierter Zeitraum -->
 			{#each markiert as m (m)}
@@ -89,7 +90,7 @@
 					y={rand.oben}
 					width={band}
 					height={plotH}
-					class="fill-stone-100"
+					class="fill-teal-50"
 				/>
 			{/each}
 			<!-- Raster und Achse -->
@@ -99,7 +100,7 @@
 					x2={rand.links + plotB}
 					y1={y(s)}
 					y2={y(s)}
-					class="stroke-stone-200"
+					class="stroke-linie"
 					stroke-width="1"
 				/>
 				<text
@@ -107,7 +108,7 @@
 					y={y(s)}
 					dy="0.35em"
 					text-anchor="end"
-					class="fill-stone-500 text-[11px] tabular-nums">{euroKurz(s)}</text
+					class="fill-leise text-klein tabular-nums">{euroKurz(s)}</text
 				>
 			{/each}
 			{#each werte as w, i (w.monat)}
@@ -118,9 +119,9 @@
 					x={rand.links + i * band + band / 2}
 					y={hoehe - 8}
 					text-anchor="middle"
-					class="text-[11px] {markiert.includes(w.monat)
+					class="text-klein {markiert.includes(w.monat)
 						? 'fill-stone-800 font-medium'
-						: 'fill-stone-500'}">{band < 34 ? kurz[i].slice(0, 1) : kurz[i]}</text
+						: 'fill-leise'}">{band < 34 ? kurz[i].slice(0, 1) : kurz[i]}</text
 				>
 				<!-- Trefferfläche: ganzer Monat, auch per Tastatur -->
 				<a
@@ -149,7 +150,7 @@
 				x2={rand.links + plotB}
 				y1={y(0)}
 				y2={y(0)}
-				class="stroke-stone-300"
+				class="stroke-linie-stark"
 				stroke-width="1"
 			/>
 		</svg>
@@ -164,7 +165,7 @@
 			>
 				<p class="mb-1 text-stone-300">{MONATSNAMEN[aktiv]} {jahr}</p>
 				<p class="flex items-center gap-2">
-					<span class="h-0.5 w-3" style="background: {FARBE.einnahmen}"></span>
+					<span class="h-0.5 w-3" style="background: var(--color-teal-400)"></span>
 					<strong class="tabular-nums">{formatEuro(w.einnahmen)}</strong>
 					<span class="text-stone-300">Einnahmen</span>
 				</p>
@@ -185,16 +186,18 @@
 	<details class="text-sm">
 		<summary class="cursor-pointer text-hinweis">Als Tabelle</summary>
 		<div class="overflow-x-auto">
-			<table class="mt-2 w-full text-right tabular-nums">
-				<thead class="text-xs text-stone-500">
+			<table
+				class="mt-2 kontotabelle [&_td:not(:first-child)]:text-right [&_th:not(:first-child)]:text-right"
+			>
+				<thead class="text-klein text-leise">
 					<tr
 						><th class="py-1 text-left font-medium">Monat</th><th class="font-medium">Einnahmen</th
 						><th class="font-medium">Ausgaben</th><th class="font-medium">Gewinn</th></tr
 					>
 				</thead>
-				<tbody class="divide-y divide-stone-100">
+				<tbody class="divide-y divide-linie">
 					{#each werte as w, i (w.monat)}
-						<tr class={markiert.includes(w.monat) ? 'bg-stone-50 font-medium' : ''}>
+						<tr class={markiert.includes(w.monat) ? 'zeile-gewaehlt font-medium' : ''}>
 							<td class="py-1 text-left">{MONATSNAMEN[i]}</td>
 							<td>{formatEuro(w.einnahmen)}</td>
 							<td>{formatEuro(w.ausgaben)}</td>

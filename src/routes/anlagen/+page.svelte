@@ -20,6 +20,7 @@
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+	const aus = $derived(page.data.ausgeblendeteSpalten?.anlagen ?? []);
 	const auswahl = new SvelteSet<number>();
 	const sortiert = $derived.by(() => {
 		const { sort, richtung } = sortierungAus(page.url.searchParams);
@@ -33,10 +34,8 @@
 <svelte:head><title>Anlagen · Rechenschaft</title></svelte:head>
 <Kopfzeile titel="Anlagen & Abschreibungen">
 	{#snippet aktionen()}
-		<a
-			href={resolve('/anlagen/neu')}
-			class="flex items-center gap-2 rounded-full bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 max-sm:px-2.5"
-			><Icon name="plus" klasse="size-4" /><span class="max-sm:sr-only">Anlage erfassen</span></a
+		<a href={resolve('/anlagen/neu')} class="knopf-primaer"
+			><Icon name="plus" klasse="size-4" /><span>Anlage erfassen</span></a
 		>
 	{/snippet}
 </Kopfzeile>
@@ -46,7 +45,7 @@
 		{ href: '/anlagen', label: 'Anlagen & Abschreibungen', modul: 'anlagen' }
 	]}
 />
-<main class="space-y-4 p-3 md:p-6">
+<main class="space-y-3 p-3 md:px-6 md:py-4">
 	<div class="flex flex-wrap items-center gap-4">
 		<InfoTipp
 			text="Hier gehören Anschaffungen hin, die länger als ein Jahr genutzt werden und netto über 250 € kosten (z. B. Computer, Möbel, Kamera). Kleinere Käufe einfach als Ausgabe erfassen."
@@ -80,7 +79,7 @@
 	/>
 	<ul class="space-y-2 md:hidden" aria-label="Anlagen">
 		{#each sortiert as a (a.id)}
-			<li class="flex items-start gap-3 rounded-lg bg-white p-3 shadow-sm">
+			<li class="flex items-start gap-3 blatt p-3">
 				<AuswahlZeile {auswahl} id={a.id} name={a.bezeichnung} />
 				<a href={resolve(`anlagen/${a.id}${page.url.search}`)} class="min-w-0 flex-1">
 					<span class="flex items-start gap-2">
@@ -89,84 +88,81 @@
 							>{formatEuro(a.anschaffungskostenCent)}</span
 						>
 					</span>
-					<span class="mt-0.5 block text-xs text-stone-500"
+					<span class="mt-0.5 block text-klein text-leise"
 						>{formatDatum(a.anschaffungsdatum)} · {METHODEN[a.methode].kurz}{a.methode === 'linear'
 							? ` · ${a.nutzungsdauerJahre} J.`
 							: ''}{a.belege ? ' · 📎' : ''}</span
 					>
-					<span class="mt-0.5 flex gap-3 text-xs text-stone-600 tabular-nums">
+					<span class="mt-0.5 flex gap-3 text-klein text-leise tabular-nums">
 						<span>AfA {data.jahr}: {formatEuro(a.afaJahr)}</span>
 						<span class="ml-auto">Restwert {formatEuro(a.restwert)}</span>
 					</span>
 				</a>
 			</li>
 		{:else}
-			<li class="rounded-lg bg-white p-6 text-center text-sm text-stone-500">
-				Noch keine Anlagen erfasst.
-			</li>
+			<li class="blatt p-6 text-center text-sm text-leise">Noch keine Anlagen erfasst.</li>
 		{/each}
 	</ul>
-	<div class="relative hidden overflow-x-auto rounded-lg bg-white shadow-sm md:block">
+	<div class="relative hidden max-h-[70dvh] scroll-py-12 overflow-auto blatt md:block">
 		<SpaltenStil tabelle="anlagen" />
-		<table class="w-full text-left text-sm" data-tabelle="anlagen">
-			<thead class="border-b border-stone-200 text-stone-500">
+		<table class="kontotabelle" data-tabelle="anlagen">
+			<thead class="sticky top-0 z-10">
 				<tr>
-					<th class="w-10 px-3 py-3"><AuswahlAlle {auswahl} ids={sortiert.map((a) => a.id)} /></th>
+					<th class="w-10"><AuswahlAlle {auswahl} ids={sortiert.map((a) => a.id)} /></th>
 					<SortKopf spalte="bezeichnung" label="Bezeichnung" />
 					<SortKopf spalte="angeschafft" label="Angeschafft" />
 					<SortKopf spalte="methode" label="Abschreibung" />
-					<SortKopf
-						spalte="ak"
-						label="Anschaffungskosten"
-						rechts
-						zusatz="Σ {formatEuro(summeAk)}"
-					/>
-					<SortKopf spalte="afa" label="AfA {data.jahr}" rechts zusatz="Σ {formatEuro(summeAfa)}" />
-					<SortKopf
-						spalte="restwert"
-						label="Restwert 31.12."
-						rechts
-						zusatz="Σ {formatEuro(summeRest)}"
-					/>
-					<th class="px-2 py-3"><span class="sr-only">Belege</span></th>
+					<SortKopf spalte="ak" label="Anschaffungskosten" rechts />
+					<SortKopf spalte="afa" label="AfA {data.jahr}" rechts />
+					<SortKopf spalte="restwert" label="Restwert 31.12." rechts />
+					<th><span class="sr-only">Belege</span></th>
 				</tr>
 			</thead>
 			<tbody>
 				{#each sortiert as a (a.id)}
 					<tr
-						class="cursor-pointer border-b border-stone-100 last:border-0 hover:bg-stone-50"
+						class="cursor-pointer focus-within:bg-teal-50 hover:bg-flaeche-2"
 						onclick={() => (location.href = `/anlagen/${a.id}${page.url.search}`)}
 					>
-						<td class="w-10 px-3 py-3"><AuswahlZeile {auswahl} id={a.id} name={a.bezeichnung} /></td
-						>
-						<td class="px-4 py-3"
+						<td class="w-10"><AuswahlZeile {auswahl} id={a.id} name={a.bezeichnung} /></td>
+						<td
 							><a
 								href={resolve(`anlagen/${a.id}${page.url.search}`)}
-								class="font-medium hover:underline">{a.bezeichnung}</a
+								class="font-semibold hover:text-teal-800 hover:underline">{a.bezeichnung}</a
 							></td
 						>
-						<td class="px-4 py-3 whitespace-nowrap tabular-nums"
-							>{formatDatum(a.anschaffungsdatum)}</td
-						>
-						<td class="px-4 py-3"
+						<td class="whitespace-nowrap">{formatDatum(a.anschaffungsdatum)}</td>
+						<td
 							>{METHODEN[a.methode].kurz}{a.methode === 'linear'
 								? ` · ${a.nutzungsdauerJahre} J.`
 								: ''}</td
 						>
-						<td class="px-4 py-3 text-right tabular-nums">{formatEuro(a.anschaffungskostenCent)}</td
-						>
-						<td class="px-4 py-3 text-right tabular-nums">{formatEuro(a.afaJahr)}</td>
-						<td class="px-4 py-3 text-right tabular-nums">{formatEuro(a.restwert)}</td>
-						<td class="px-2 py-3 text-stone-400">{a.belege ? '📎' : ''}</td>
+						<td class="text-right whitespace-nowrap">{formatEuro(a.anschaffungskostenCent)}</td>
+						<td class="text-right whitespace-nowrap">{formatEuro(a.afaJahr)}</td>
+						<td class="text-right whitespace-nowrap">{formatEuro(a.restwert)}</td>
+						<td class="text-leise">{a.belege ? '📎' : ''}</td>
 					</tr>
 				{:else}
 					<tr
-						><td colspan="8" class="px-4 py-10 text-center text-stone-500"
+						><td colspan="8" class="px-4 py-10 text-center text-leise"
 							>Noch keine Anlagen erfasst.</td
 						></tr
 					>
 				{/each}
 			</tbody>
+			{#if sortiert.length && ['ak', 'afa', 'restwert'].some((s) => !aus.includes(s))}<tfoot
+					class="sticky bottom-0 bg-flaeche"
+					><tr
+						><td></td><td class="whitespace-nowrap">Summe</td><td></td><td></td><td
+							class="text-right whitespace-nowrap"
+							><span class="endsumme">{formatEuro(summeAk)}</span></td
+						><td class="text-right whitespace-nowrap"
+							><span class="endsumme">{formatEuro(summeAfa)}</span></td
+						><td class="text-right whitespace-nowrap"
+							><span class="endsumme">{formatEuro(summeRest)}</span></td
+						><td></td></tr
+					></tfoot
+				>{/if}
 		</table>
 	</div>
 </main>

@@ -25,9 +25,9 @@
 {#if kompakt}
 	{#if stand.kontingent}
 		<span
-			class="tabular-nums {ueber ? 'font-semibold text-red-700' : 'text-stone-500'}"
+			class="tabular-nums {ueber ? 'font-semibold text-rot' : 'text-leise'}"
 			title="Zeitkontingent {formatDatum(stand.von)}–{stand.bis ? formatDatum(stand.bis) : 'offen'}"
-			>⏱ {ueber
+			>Kontingent · {ueber
 				? `${formatDauer(-stand.rest!)} überzogen`
 				: `${formatDauer(stand.rest)} übrig`}</span
 		>
@@ -35,24 +35,24 @@
 {:else}
 	<div class="text-sm">
 		<p class="flex flex-wrap items-baseline gap-x-2">
-			<span class="font-medium"
+			<span class="font-semibold"
 				>Zeitraum {formatDatum(stand.von)} – {stand.bis ? formatDatum(stand.bis) : 'offen'}</span
 			>
-			<span class="text-stone-600 tabular-nums"
+			<span class="text-leise tabular-nums"
 				>{formatDauer(stand.verbraucht)}{stand.kontingent
 					? ` von ${formatDauer(stand.kontingent)} Std.`
 					: ' Std. erfasst'}</span
 			>
 			{#if stand.rest !== null}<span
-					class="ml-auto font-semibold tabular-nums {ueber ? 'text-red-700' : 'text-teal-800'}"
+					class="ml-auto font-semibold tabular-nums {ueber ? 'text-rot' : 'text-teal-800'}"
 					>{ueber
 						? `${formatDauer(-stand.rest)} überzogen`
 						: `${formatDauer(stand.rest)} übrig`}</span
 				>{/if}
 		</p>
 		{#if stand.kontingent}
-			<div class="mt-1 h-2 overflow-hidden rounded-full bg-stone-200" aria-hidden="true">
-				<div class="h-full {ueber ? 'bg-red-500' : 'bg-teal-600'}" style="width: {anteil}%"></div>
+			<div class="mt-1 h-2 overflow-hidden rounded-full bg-linie" aria-hidden="true">
+				<div class="h-full {ueber ? 'bg-rot' : 'bg-teal-700'}" style="width: {anteil}%"></div>
 			</div>
 		{/if}
 	</div>

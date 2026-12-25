@@ -31,7 +31,7 @@
 		kleinunternehmer: boolean;
 	} = $props();
 
-	const feld = 'mt-1 w-full rounded-md border-stone-300 aria-invalid:border-red-500';
+	const feld = 'mt-1 feld aria-invalid:border-rot';
 	const v = (k: string) => (werte[k] ?? '') as string;
 	// Startwerte: das Formular wird bei neuen Daten per {#key} neu aufgebaut.
 	const w0 = untrack(() => werte);
@@ -114,7 +114,7 @@
 </script>
 
 {#snippet fehlertext(name: string)}
-	{#if fehler[name]}<span class="mt-1 block text-xs text-red-600">{fehler[name]}</span>{/if}
+	{#if fehler[name]}<span class="mt-1 block text-klein text-rot">{fehler[name]}</span>{/if}
 {/snippet}
 
 <form
@@ -128,19 +128,19 @@
 			senden = false;
 		};
 	}}
-	class="mx-auto max-w-3xl space-y-8 rounded-lg bg-white p-4 shadow-sm md:p-8"
+	class="mx-auto max-w-3xl space-y-6 blatt p-4 md:p-6"
 >
 	{#if neu}
 		<button
 			type="button"
 			onclick={() => belegAuswahl?.fotografieren()}
-			class="hidden w-full items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 py-4 text-base font-medium text-white pointer-coarse:flex"
+			class="knopf-sekundaer hidden! w-full pointer-coarse:inline-flex!"
 			>📷 {belegAnzahl ? 'Weitere Seite fotografieren' : 'Beleg fotografieren'}</button
 		>
 		{#if belegBereitet}
-			<p class="text-sm text-stone-500 pointer-coarse:block">Bereite Foto vor …</p>
+			<p class="text-sm text-leise pointer-coarse:block">Bereite Foto vor …</p>
 		{:else if belegAnzahl}
-			<p class="rounded-md bg-teal-50 px-3 py-2 text-sm text-teal-900" role="status">
+			<p class="rounded-md bg-stein px-3 py-2 text-sm text-stein-text" role="status">
 				✓ {belegAnzahl}
 				{belegAnzahl === 1 ? 'Beleg' : 'Belege'} angehängt –
 				<a href="#belege" class="underline">unten ansehen</a>
@@ -160,25 +160,27 @@
 				{#if erkannt.uebernommen}
 					Werte übernommen – bitte prüfen.
 				{:else}
-					<button type="button" class="ml-1 font-medium underline" onclick={uebernehmen}
+					<button type="button" class="ml-1 knopf-sekundaer" onclick={uebernehmen}
 						>Werte übernehmen</button
 					>
 				{/if}
 			</p>
-			{#each erkannt.vorschlag.hinweise as h (h)}<p class="mt-1 text-amber-900">⚠ {h}</p>{/each}
+			{#each erkannt.vorschlag.hinweise as h (h)}<p class="mt-1 text-klaeren">⚠ {h}</p>{/each}
 		</div>
 	{/if}
-	{#if eFehler}<p class="rounded-md bg-amber-50 px-4 py-3 text-sm text-amber-900">{eFehler}</p>{/if}
-	<section class="grid gap-4 md:grid-cols-[10rem_1fr]">
-		<h2 class="ueberschrift-abschnitt">
+	{#if eFehler}<p class="rounded-md bg-rot-hell px-4 py-3 text-sm text-rot">
+			{eFehler}
+		</p>{/if}
+	<section class="grid gap-4 lg:grid-cols-[10rem_minmax(0,1fr)]">
+		<h2 class="ueberschrift-teil">
 			Beleg
 			{#if kleinunternehmer}<InfoTipp
 					text="Als Kleinunternehmer kannst du keine Vorsteuer abziehen – für die EÜR zählt der Bruttobetrag. Den Steuersatz trotzdem angeben, wie er auf dem Beleg steht."
 				/>{/if}
 		</h2>
 		<div class="space-y-4">
-			<div class="grid grid-cols-[8rem_1fr] gap-3">
-				<label class="block text-sm font-medium text-stone-700"
+			<div class="grid gap-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
+				<label class="feld-label"
 					>Beleg-Nr.<input
 						name="nummer"
 						value={v('nummer')}
@@ -186,7 +188,7 @@
 						aria-invalid={fehler.nummer ? 'true' : undefined}
 					/>{@render fehlertext('nummer')}</label
 				>
-				<label class="block text-sm font-medium text-stone-700"
+				<label class="feld-label"
 					>Zahlungsempfänger<input
 						name="empfaenger"
 						bind:value={empfaenger}
@@ -196,7 +198,7 @@
 					/>{@render fehlertext('empfaenger')}</label
 				>
 			</div>
-			<label class="block text-sm font-medium text-stone-700"
+			<label class="feld-label"
 				>Beschreibung<input
 					name="beschreibung"
 					bind:value={beschreibung}
@@ -204,7 +206,7 @@
 					placeholder="z. B. Webhosting 12 Monate"
 				/></label
 			>
-			<label class="block w-48 text-sm font-medium text-stone-700"
+			<label class="feld-label w-48"
 				>Belegdatum<input
 					type="date"
 					name="belegdatum"
@@ -216,26 +218,26 @@
 		</div>
 	</section>
 
-	<section class="grid gap-4 border-t border-stone-200 pt-6 md:grid-cols-[10rem_1fr]">
-		<h2 class="ueberschrift-abschnitt">Betrag</h2>
+	<section class="grid gap-4 border-t border-linie pt-6 lg:grid-cols-[10rem_minmax(0,1fr)]">
+		<h2 class="ueberschrift-teil">Betrag</h2>
 		<div class="space-y-3">
-			<div class="grid grid-cols-2 gap-3">
-				<label class="block text-sm font-medium text-stone-700"
+			<div class="grid gap-3 sm:grid-cols-2">
+				<label class="feld-label"
 					>Betrag brutto (€)<input
 						name="brutto"
 						bind:value={brutto}
 						inputmode="decimal"
-						class={feld}
+						class="{feld} text-right tabular-nums"
 						aria-invalid={fehler.brutto ? 'true' : undefined}
 					/>{@render fehlertext('brutto')}</label
 				>
-				<label class="block text-sm font-medium text-stone-700"
+				<label class="feld-label"
 					>enthaltene USt (%)<input
 						name="steuersatz"
 						bind:value={satz}
 						list="steuersaetze"
 						inputmode="decimal"
-						class={feld}
+						class="{feld} text-right tabular-nums"
 						aria-invalid={fehler.steuersatz ? 'true' : undefined}
 					/>{@render fehlertext('steuersatz')}</label
 				>
@@ -245,15 +247,15 @@
 				>
 			</div>
 			{#if netto}
-				<p class="text-sm text-stone-600">
+				<p class="text-sm text-leise">
 					Netto {formatEuro(netto.netto)} · enthaltene USt {formatEuro(netto.steuer)}
 				</p>
 			{/if}
 		</div>
 	</section>
 
-	<section class="grid gap-4 border-t border-stone-200 pt-6 md:grid-cols-[10rem_1fr]">
-		<h2 class="ueberschrift-abschnitt">
+	<section class="grid gap-4 border-t border-linie pt-6 lg:grid-cols-[10rem_minmax(0,1fr)]">
+		<h2 class="ueberschrift-teil">
 			Zahlung <InfoTipp text="Für die EÜR zählt das Zahlungsdatum, nicht das Belegdatum." />
 		</h2>
 		<div class="space-y-3">
@@ -262,11 +264,11 @@
 					type="checkbox"
 					name="bezahlt"
 					bind:checked={bezahlt}
-					class="rounded border-stone-300"
+					class="rounded border-linie-stark"
 				/> Bezahlt</label
 			>
 			{#if bezahlt}
-				<label class="block w-48 text-sm font-medium text-stone-700"
+				<label class="feld-label w-48"
 					>Zahlungsdatum<input
 						type="date"
 						name="zahlungsdatum"
@@ -276,9 +278,8 @@
 					/>{@render fehlertext('zahlungsdatum')}</label
 				>
 			{/if}
-			<label class="block text-sm font-medium text-stone-700"
-				>Art der Ausgabe <span class="font-normal text-stone-500">(Konto für den DATEV-Export)</span
-				>
+			<label class="feld-label"
+				>Art der Ausgabe <span class="font-normal text-leise">(Konto für den DATEV-Export)</span>
 				<select name="kategorie" class={feld}>
 					<option value="" selected={!v('kategorie')}>– keine Angabe (sonstige) –</option>
 					{#each Object.entries(AUSGABEN_KATEGORIEN) as [k, kat] (k)}
@@ -288,9 +289,8 @@
 					{/each}
 				</select></label
 			>
-			<label class="block text-sm font-medium text-stone-700"
-				>Bemerkung <span class="font-normal text-stone-500"
-					>(z. B. Zahlungsart: N26, Kreditkarte)</span
+			<label class="feld-label"
+				>Bemerkung <span class="font-normal text-leise">(z. B. Zahlungsart: N26, Kreditkarte)</span
 				><input name="bemerkung" value={v('bemerkung')} class={feld} /></label
 			>
 		</div>
@@ -298,9 +298,9 @@
 
 	<section
 		id="belege"
-		class="grid scroll-mt-24 gap-4 border-t border-stone-200 pt-6 md:grid-cols-[10rem_1fr]"
+		class="grid scroll-mt-24 gap-4 border-t border-linie pt-6 lg:grid-cols-[10rem_minmax(0,1fr)]"
 	>
-		<h2 class="ueberschrift-abschnitt">Belege</h2>
+		<h2 class="ueberschrift-teil">Belege</h2>
 		<div>
 			<BelegAuswahl
 				bind:this={belegAuswahl}
@@ -312,20 +312,14 @@
 		</div>
 	</section>
 
-	<div class="flex justify-end gap-3 border-t border-stone-200 pt-6">
+	<div class="flex flex-wrap justify-end gap-3 border-t border-linie pt-6">
 		{#if neu}
-			<button
-				name="weiter"
-				value="1"
-				disabled={senden}
-				class="rounded-full border border-stone-300 px-5 py-2 text-sm hover:border-stone-400 hover:bg-stone-100 disabled:opacity-50"
+			<button name="weiter" value="1" disabled={senden} class="knopf-sekundaer"
 				>Speichern & weitere erfassen</button
 			>
 		{/if}
-		<button
-			disabled={senden}
-			class="rounded-full bg-teal-700 px-5 py-2 text-sm font-medium text-white hover:bg-teal-800 disabled:opacity-50"
-			>{senden ? 'Speichere …' : 'Speichern'}</button
+		<button disabled={senden} class="knopf-primaer"
+			>{senden ? 'Speichere …' : 'Ausgabe speichern'}</button
 		>
 	</div>
 	{#if gespeichert}<Hinweis />{/if}

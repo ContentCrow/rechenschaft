@@ -67,10 +67,8 @@
 <Kopfzeile titel="Rechnungen">
 	{#snippet aktionen()}
 		<form method="POST" action={aktion('neu')}>
-			<button
-				class="flex items-center gap-2 rounded-full bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 max-sm:px-2.5"
-			>
-				<Icon name="plus" klasse="size-4" /><span class="max-sm:sr-only">Rechnung erstellen</span>
+			<button class="knopf-primaer">
+				<Icon name="plus" klasse="size-4" /><span>Rechnung erstellen</span>
 			</button>
 		</form>
 	{/snippet}
@@ -82,18 +80,16 @@
 	]}
 />
 
-<main class="space-y-4 p-3 md:p-6">
+<main class="space-y-3 p-3 md:px-6 md:py-4">
 	<div class="flex flex-wrap items-center gap-4">
 		<nav class="flex flex-wrap gap-1 text-sm" aria-label="Filter">
 			{#each tabs as [wert, label] (wert)}
 				<a
 					href={tabLink(wert)}
 					data-sveltekit-replacestate
-					class="rounded-full px-3 py-1.5 {filter === wert
-						? 'bg-stone-900 text-white'
-						: 'text-stone-600 hover:bg-stone-200'}"
+					class="filterpille"
 					aria-current={filter === wert ? 'page' : undefined}
-					>{label} <span class="opacity-60">{anzahl(wert)}</span></a
+					>{label} <span class="text-klein tabular-nums">{anzahl(wert)}</span></a
 				>
 			{/each}
 		</nav>
@@ -131,10 +127,10 @@
 	/>
 	<ul class="space-y-2 md:hidden" aria-label="Rechnungen">
 		{#each sichtbar as r (r.id)}
-			<li class="flex items-start gap-3 rounded-lg bg-white p-3 shadow-sm">
+			<li class="flex items-start gap-3 blatt p-3">
 				<AuswahlZeile {auswahl} id={r.id} name={r.nummer ?? 'Entwurf'} />
 				<a href={detail(r.id)} class="min-w-0 flex-1">
-					<span class="flex items-center gap-2">
+					<span class="flex flex-wrap items-center gap-2">
 						<span class="font-medium tabular-nums">{r.nummer ?? 'Entwurf'}</span>
 						<StatusBadge status={r.status} ueberfaellig={r.ueberfaellig} typ={r.typ} />
 						<span class="ml-auto font-medium whitespace-nowrap tabular-nums"
@@ -142,30 +138,30 @@
 						>
 					</span>
 					<span class="mt-0.5 block truncate text-sm">{r.kundeName || '–'}</span>
-					<span class="mt-0.5 flex flex-wrap gap-x-3 text-xs text-stone-500 tabular-nums">
+					<span class="mt-0.5 flex flex-wrap gap-x-3 text-klein text-leise tabular-nums">
 						<span>{formatDatum(r.rechnungsdatum)}</span>
 						{#if r.status === 'bezahlt' && r.zahlungsdatum}<span
 								>bezahlt {formatDatum(r.zahlungsdatum)}{#if r.zahlungsdatumVorlaeufig}<span
-										class="ml-0.5 text-amber-700">≈</span
+										class="ml-0.5 text-klaeren">≈</span
 									>{/if}</span
 							>{:else if r.typ === 'rechnung' && r.faelligAm && r.status !== 'entwurf'}<span
 								>fällig {formatDatum(r.faelligAm)}</span
 							>{/if}
-						{#if r.offenCent}<span class="ml-auto text-amber-800"
+						{#if r.offenCent}<span class="ml-auto {r.ueberfaellig ? 'text-rot' : 'text-teal-800'}"
 								>offen {formatEuro(r.offenCent)}</span
 							>{/if}
 					</span>
 				</a>
 			</li>
 		{:else}
-			<li class="rounded-lg bg-white p-6 text-center text-sm text-stone-500">Keine Rechnungen.</li>
+			<li class="blatt p-6 text-center text-sm text-leise">Keine Rechnungen.</li>
 		{/each}
 	</ul>
-	<div class="relative hidden overflow-x-auto rounded-lg bg-white shadow-sm md:block">
-		<table class="w-full text-left text-sm">
-			<thead class="border-b border-stone-200 text-stone-500">
+	<div class="relative hidden max-h-[70dvh] scroll-py-12 overflow-auto blatt md:block">
+		<table class="kontotabelle">
+			<thead class="sticky top-0 z-10">
 				<tr>
-					<th class="w-10 px-3 py-3"><AuswahlAlle {auswahl} ids={sichtbar.map((r) => r.id)} /></th>
+					<th class="w-10"><AuswahlAlle {auswahl} ids={sichtbar.map((r) => r.id)} /></th>
 					<SortKopf spalte="nummer" label="Nr." />
 					{#if zeige('status')}<SortKopf spalte="status" label="Status" />{/if}
 					{#if zeige('kunde')}<SortKopf spalte="kunde" label="Kunde" />{/if}
@@ -175,66 +171,68 @@
 						/>{/if}
 					{#if zeige('faellig')}<SortKopf spalte="faellig" label="Fällig" />{/if}
 					{#if zeige('zahlungsdatum')}<SortKopf spalte="zahlungsdatum" label="Zahlungsdatum" />{/if}
-					{#if zeige('betrag')}<SortKopf
-							spalte="betrag"
-							label="Betrag"
-							rechts
-							zusatz="Σ {formatEuro(summe)}"
-						/>{/if}
-					{#if zeige('offen')}<SortKopf
-							spalte="offen"
-							label="Offen"
-							rechts
-							zusatz="Σ {formatEuro(offen)}"
-						/>{/if}
+					{#if zeige('betrag')}<SortKopf spalte="betrag" label="Betrag" rechts />{/if}
+					{#if zeige('offen')}<SortKopf spalte="offen" label="Offen" rechts />{/if}
 				</tr>
 			</thead>
 			<tbody>
 				{#each sichtbar as r (r.id)}
 					<tr
-						class="cursor-pointer border-b border-stone-100 last:border-0 hover:bg-stone-50"
+						class="cursor-pointer focus-within:bg-teal-50 hover:bg-flaeche-2"
 						onclick={() => goto(detail(r.id))}
 					>
-						<td class="w-10 px-3 py-3"
-							><AuswahlZeile {auswahl} id={r.id} name={r.nummer ?? 'Entwurf'} /></td
+						<td class="w-10"><AuswahlZeile {auswahl} id={r.id} name={r.nummer ?? 'Entwurf'} /></td>
+						<td class="whitespace-nowrap"
+							><a href={detail(r.id)} class="font-semibold hover:text-teal-800 hover:underline"
+								>{r.nummer ?? '–'}</a
+							></td
 						>
-						<td class="px-4 py-3 whitespace-nowrap tabular-nums"
-							><a href={detail(r.id)} class="font-medium hover:underline">{r.nummer ?? '–'}</a></td
-						>
-						{#if zeige('status')}<td class="px-4 py-3"
+						{#if zeige('status')}<td
 								><StatusBadge status={r.status} ueberfaellig={r.ueberfaellig} typ={r.typ} /></td
 							>{/if}
-						{#if zeige('kunde')}<td class="px-4 py-3">{r.kundeName || '–'}</td>{/if}
-						{#if zeige('rechnungsdatum')}<td class="px-4 py-3 whitespace-nowrap tabular-nums"
+						{#if zeige('kunde')}<td>{r.kundeName || '–'}</td>{/if}
+						{#if zeige('rechnungsdatum')}<td class="whitespace-nowrap"
 								>{formatDatum(r.rechnungsdatum)}</td
 							>{/if}
-						{#if zeige('faellig')}<td class="px-4 py-3 whitespace-nowrap tabular-nums"
+						{#if zeige('faellig')}<td class="whitespace-nowrap"
 								>{r.typ === 'rechnung' ? formatDatum(r.faelligAm) : ''}</td
 							>{/if}
-						{#if zeige('zahlungsdatum')}<td class="px-4 py-3 whitespace-nowrap tabular-nums"
+						{#if zeige('zahlungsdatum')}<td class="whitespace-nowrap"
 								>{#if r.status === 'bezahlt' && r.zahlungsdatum}{formatDatum(
 										r.zahlungsdatum
 									)}{#if r.zahlungsdatumVorlaeufig}<span
-											class="ml-1 text-amber-700"
+											class="ml-1 text-klaeren"
 											title="Vorläufig: Rechnungsdatum aus dem invoiz-Import – tatsächliches Zahlungsdatum bitte prüfen"
 											>≈</span
 										>{/if}{/if}</td
 							>{/if}
-						{#if zeige('betrag')}<td class="px-4 py-3 text-right whitespace-nowrap tabular-nums"
+						{#if zeige('betrag')}<td class="text-right whitespace-nowrap"
 								>{formatEuro(r.summeBruttoCent)}</td
 							>{/if}
-						{#if zeige('offen')}<td class="px-4 py-3 text-right whitespace-nowrap tabular-nums"
+						{#if zeige('offen')}<td
+								class="text-right whitespace-nowrap {r.ueberfaellig ? 'text-rot' : ''}"
 								>{r.offenCent ? formatEuro(r.offenCent) : ''}</td
 							>{/if}
 					</tr>
 				{:else}
 					<tr
-						><td colspan={9 - aus.length} class="px-4 py-10 text-center text-stone-500"
+						><td colspan={9 - aus.length} class="px-4 py-10 text-center text-leise"
 							>Keine Rechnungen.</td
 						></tr
 					>
 				{/each}
 			</tbody>
+			{#if zeige('betrag') || zeige('offen')}<tfoot class="sticky bottom-0 bg-flaeche"
+					><tr
+						><td></td><td class="whitespace-nowrap">Summe</td
+						>{#each ['status', 'kunde', 'rechnungsdatum', 'faellig', 'zahlungsdatum'] as spalte (spalte)}{#if zeige(spalte)}<td
+								></td>{/if}{/each}{#if zeige('betrag')}<td class="text-right whitespace-nowrap"
+								><span class="endsumme">{formatEuro(summe)}</span></td
+							>{/if}{#if zeige('offen')}<td class="text-right whitespace-nowrap"
+								><span class="endsumme">{formatEuro(offen)}</span></td
+							>{/if}</tr
+					></tfoot
+				>{/if}
 		</table>
 	</div>
 </main>

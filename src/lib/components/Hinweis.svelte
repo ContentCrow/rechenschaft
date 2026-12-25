@@ -21,7 +21,9 @@
 		role="status"
 		aria-live="polite"
 		out:fade={{ duration: 300 }}
-		class="mt-2 text-right text-sm {art === 'erfolg' ? 'text-teal-800' : 'text-red-700'}"
+		class="mt-2 rounded-md px-3 py-2 text-left text-sm wrap-anywhere {art === 'erfolg'
+			? 'bg-stein text-stein-text'
+			: 'bg-rot-hell text-rot'}"
 	>
 		{art === 'erfolg' ? '✓ ' : ''}{text}
 	</p>

@@ -36,13 +36,10 @@
 		verstanden = false;
 		dialog?.showModal();
 	}
+	const uid = $props.id();
 </script>
 
-<dialog
-	bind:this={dialog}
-	class="m-auto w-full max-w-lg rounded-xl bg-white p-0 text-stone-900 shadow-xl backdrop:bg-black/60"
-	aria-labelledby="gefahr-titel"
->
+<dialog bind:this={dialog} class="m-auto w-[92vw] max-w-lg fenster" aria-labelledby="{uid}-titel">
 	<form
 		method="POST"
 		action={aktion}
@@ -53,14 +50,14 @@
 				sendet = false;
 			};
 		}}
-		class="space-y-4 p-6"
+		class="space-y-4"
 	>
 		{#each Object.entries(versteckt) as [k, v] (k)}<input type="hidden" name={k} value={v} />{/each}
-		<h2 id="gefahr-titel" class="flex items-center gap-2 text-lg font-semibold text-red-700">
+		<h2 id="{uid}-titel" class="flex items-center gap-2 ueberschrift-abschnitt text-rot">
 			<span aria-hidden="true" class="text-2xl">⚠</span>
 			{titel}
 		</h2>
-		<div class="space-y-2 rounded-md border-2 border-red-300 bg-red-50 p-4 text-sm text-red-900">
+		<div class="space-y-2 rounded-md border-2 border-rot bg-rot-hell p-4 text-sm text-rot">
 			<p class="font-semibold">
 				Das kann nicht rückgängig gemacht werden. Die Daten lassen sich danach nicht
 				wiederherstellen.
@@ -74,11 +71,11 @@
 			</p>
 		</div>
 		<label class="flex items-start gap-2 text-sm">
-			<input type="checkbox" bind:checked={verstanden} class="mt-0.5 rounded border-stone-300" />
+			<input type="checkbox" bind:checked={verstanden} class="mt-0.5 rounded border-linie-stark" />
 			Ich habe meine Daten exportiert oder brauche sie nicht mehr.
 		</label>
-		<label class="block text-sm font-medium text-stone-700"
-			>Zur Bestätigung <code class="rounded bg-stone-100 px-1 font-semibold">{wort}</code> eintippen
+		<label class="feld-label"
+			>Zur Bestätigung <code class="rounded bg-stein px-1 font-semibold">{wort}</code> eintippen
 			<input
 				name="bestaetigung"
 				bind:value={eingabe}
@@ -87,12 +84,12 @@
 				class="mt-1 feld"
 			/>
 		</label>
-		{#if fehler}<p class="text-sm text-red-700" role="alert">{fehler}</p>{/if}
-		<div class="flex justify-end gap-3">
+		{#if fehler}<p class="text-sm text-rot" role="alert">{fehler}</p>{/if}
+		<div class="flex flex-wrap justify-end gap-3">
 			<button type="button" class="knopf-sekundaer" onclick={() => dialog?.close()}
 				>Abbrechen</button
 			>
-			<button disabled={!bereit || sendet} class="knopf bg-gefahr disabled:opacity-40"
+			<button disabled={!bereit || sendet} class="knopf bg-gefahr whitespace-normal"
 				>{sendet ? 'Bitte warten …' : knopf}</button
 			>
 		</div>

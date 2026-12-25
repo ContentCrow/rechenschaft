@@ -95,6 +95,9 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 		kunden,
 		todos: offen.slice(0, TODOS_AUF_UEBERSICHT),
 		todosGesamt: offen.length,
+		/** Heute fällig oder überfällig */
+		todosFaellig: offen.filter((t) => t.faelligAm && t.faelligAm <= heute).length,
+		todosUeberfaellig: offen.filter((t) => t.faelligAm && t.faelligAm < heute).length,
 		kontingente: Object.fromEntries(
 			[...kontingentStaende(db, firmaId, heute).values()].map((s) => [s.kundeId, s])
 		),

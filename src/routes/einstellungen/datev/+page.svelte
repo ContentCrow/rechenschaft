@@ -8,7 +8,7 @@
 
 	let { data, form }: PageProps = $props();
 	let skr = $state<Skr>(untrack(() => data.einstellungen.skr));
-	const karte = 'rounded-lg bg-white p-4 shadow-sm md:p-6';
+	const karte = 'blatt p-4 md:p-6';
 	const eigen = (k: string) => data.einstellungen.konten[k] ?? '';
 	const jahr = $derived(data.jahre[0] ?? new Date().getFullYear());
 </script>
@@ -21,21 +21,21 @@
 	use:enhance={() =>
 		async ({ update }) =>
 			update({ reset: false })}
-	class="mx-auto max-w-3xl space-y-6"
+	class="max-w-3xl space-y-6"
 >
 	<section class={karte}>
 		<h2 class="ueberschrift-abschnitt">DATEV-Export</h2>
-		<p class="mt-2 text-sm text-stone-600">
+		<p class="mt-2 text-sm text-leise">
 			Für Steuerberatungen, die mit DATEV arbeiten: ein <strong>Buchungsstapel</strong> (DATEV-Format)
 			mit allen Zahlungen eines Jahres – Einnahmen, Ausgaben, Anlagen-Anschaffungen, Privateinlagen und
 			-entnahmen – zusammen mit allen Belegen als ZIP. Gebucht wird nach dem Zahlungsdatum (EÜR).
 		</p>
-		<p class="mt-2 text-sm text-stone-600">
+		<p class="mt-2 text-sm text-leise">
 			Berater- und Mandantennummer sowie den Kontenrahmen nennt dir deine Kanzlei. Die Kontonummern
 			unten sind <strong>Vorschläge</strong> – bitte einmal mit der Kanzlei abstimmen und bei Bedarf anpassen.
 			Ein Testimport bei der Kanzlei zeigt, ob alles passt.
 		</p>
-		<div class="mt-4 grid gap-3 sm:grid-cols-3">
+		<div class="mt-4 grid gap-3 lg:grid-cols-3">
 			<label class="feld-label"
 				>Beraternummer<input
 					name="berater"
@@ -53,7 +53,7 @@
 				/></label
 			>
 			<label class="feld-label"
-				>Kontenrahmen<select name="skr" bind:value={skr} class="mt-1 feld">
+				>Kontenrahmen<select name="skr" bind:value={skr} class="mt-1 feld pr-9">
 					<option value="03">SKR03</option>
 					<option value="04">SKR04</option>
 				</select></label
@@ -63,14 +63,14 @@
 			{#each form.fehler as f (f)}<Hinweis art="fehler" text={f} />{/each}
 		{:else if form && 'gespeichert' in form}{#key form}<Hinweis />{/key}{/if}
 		<div class="mt-4 flex flex-wrap items-center gap-3">
-			<button class="knopf-primaer">Speichern</button>
+			<button class="knopf-primaer">DATEV-Einstellungen speichern</button>
 			{#if data.fehlt.length}
-				<span class="text-sm text-amber-800">Für den Export fehlt: {data.fehlt.join(', ')}.</span>
+				<span class="text-sm text-klaeren">Für den Export fehlt: {data.fehlt.join(', ')}.</span>
 			{:else}
 				<a href={resolve(`euer/steuerberatung?jahr=${jahr}`)} class="knopf-sekundaer"
 					>Übergabe {jahr} vorbereiten</a
 				>
-				<span class="text-xs text-stone-500"
+				<span class="text-klein text-leise"
 					>Andere Jahre: auf der EÜR-Seite unter „Exportieren“.</span
 				>
 			{/if}
@@ -79,7 +79,7 @@
 
 	<section class={karte}>
 		<h2 class="ueberschrift-abschnitt">Konten</h2>
-		<p class="mt-2 text-sm text-stone-600">
+		<p class="mt-2 text-sm text-leise">
 			Leer lassen = Vorschlag für SKR{skr} verwenden. Die Art jeder Ausgabe legst du in der Ausgabe fest
 			(„Art der Ausgabe“); ohne Angabe landet sie auf „Sonstige betriebliche Aufwendungen“.
 		</p>
@@ -97,17 +97,17 @@
 			</label>
 		{/snippet}
 		<h3 class="mt-4 ueberschrift-klein">Allgemein</h3>
-		<div class="divide-y divide-stone-100">
+		<div class="divide-y divide-linie">
 			{#each Object.entries(KONTEN) as [k, x] (k)}{@render zeile(k, x.titel, x.konto[skr])}{/each}
 		</div>
 		<h3 class="mt-4 ueberschrift-klein">Ausgaben</h3>
-		<div class="divide-y divide-stone-100">
+		<div class="divide-y divide-linie">
 			{#each Object.entries(AUSGABEN_KATEGORIEN) as [k, x] (k)}{@render zeile(
 					k,
 					x.titel,
 					x.konto[skr]
 				)}{/each}
 		</div>
-		<button class="mt-4 knopf-primaer">Speichern</button>
+		<button class="mt-4 knopf-sekundaer">DATEV-Einstellungen speichern</button>
 	</section>
 </form>
